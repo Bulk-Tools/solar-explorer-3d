@@ -28,7 +28,6 @@ export const MOON_GM_M3_S2 = 4.902800118e12;
 export const EARTH_EQUATORIAL_RADIUS_M = 6_378_136.6;
 export const ASTRONOMICAL_UNIT_M = 149_597_870_700;
 
-function add(a: Vec3, b: Vec3): Vec3 { return { x: a.x+b.x, y: a.y+b.y, z: a.z+b.z }; }
 function sub(a: Vec3, b: Vec3): Vec3 { return { x: a.x-b.x, y: a.y-b.y, z: a.z-b.z }; }
 function mul(a: Vec3, k: number): Vec3 { return { x: a.x*k, y: a.y*k, z: a.z*k }; }
 function dot(a: Vec3, b: Vec3): number { return a.x*b.x+a.y*b.y+a.z*b.z; }
