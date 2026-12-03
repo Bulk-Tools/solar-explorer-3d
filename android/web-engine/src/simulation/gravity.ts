@@ -6,6 +6,9 @@ export interface GravityBody {
   readonly name: string;
   readonly gravitationalParameterM3PerS2: number;
   readonly positionM: Vec3;
+  /** Optional inertial velocity for first-order propagation from the ephemeris epoch. */
+  readonly velocityMps?: Vec3;
+  readonly referenceEpochSimulationTimeS?: number;
   readonly parentId?: string | null;
   readonly semiMajorAxisM?: number;
   readonly sphereOfInfluenceRadiusM?: number;

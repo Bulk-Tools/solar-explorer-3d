@@ -144,13 +144,17 @@ test("flight integration switches its selected gravity source across nested SOI 
   {id:"earth",name:"Earth",gravitationalParameterM3PerS2:3.98600435507e14,
    positionM:earthPosition,parentId:"sun",semiMajorAxisM:au},
   {id:"moon",name:"Moon",gravitationalParameterM3PerS2:4.902800118e12,
-   positionM:moonPosition,parentId:"earth",semiMajorAxisM:384_400_000}
+   positionM:moonPosition,parentId:"earth",semiMajorAxisM:384_400_000},
+  {id:"ceres",name:"Ceres",gravitationalParameterM3PerS2:62.6284e9,
+   positionM:{x:2.769289292143484*au,y:0,z:0},parentId:"sun",
+   semiMajorAxisM:2.769289292143484*au}
  ];
  const stateAt=(position)=>createInitialFlightState(config,position,{x:0,y:0,z:0});
  const earthSide={x:au+6_778_136.6,y:0,z:0};
  const moonSide={x:moonPosition.x+1_000_000,y:0,z:0};
  const outsideMoonSoi={x:moonPosition.x+100_000_000,y:0,z:0};
- for(const [position,expected] of [[earthSide,bodies[1]],[moonSide,bodies[2]],[outsideMoonSoi,bodies[1]]]){
+ const ceresSide={x:2.769289292143484*au+1_000_000,y:0,z:0};
+ for(const [position,expected] of [[earthSide,bodies[1]],[moonSide,bodies[2]],[outsideMoonSoi,bodies[1]],[ceresSide,bodies[3]]]){
   const state=stepFlight(stateAt(position),neutral,config,.01,bodies);
   const expectedAcceleration=accelerationFromBody(position,expected);
   assert.ok(Math.abs(state.accelerationMps2.x-expectedAcceleration.x)<1e-12,
@@ -158,4 +162,29 @@ test("flight integration switches its selected gravity source across nested SOI 
   assert.ok(Math.abs(state.accelerationMps2.y-expectedAcceleration.y)<1e-12);
   assert.ok(Math.abs(state.accelerationMps2.z-expectedAcceleration.z)<1e-12);
  }
+});
+
+
+test("flight step propagates cached gravity positions from the shared ephemeris epoch",()=>{
+ const au=149_597_870_700;
+ const moonPosition={x:au+384_400_000,y:0,z:0};
+ const moon={id:"moon",name:"Moon",gravitationalParameterM3PerS2:4.902800118e12,
+  positionM:moonPosition,velocityMps:{x:1_000,y:0,z:0},referenceEpochSimulationTimeS:0,
+  parentId:"earth",semiMajorAxisM:384_400_000};
+ const bodies=[
+  {id:"sun",name:"Sun",gravitationalParameterM3PerS2:1.32712440041279419e20,
+   positionM:{x:0,y:0,z:0},parentId:null},
+  {id:"earth",name:"Earth",gravitationalParameterM3PerS2:3.98600435507e14,
+   positionM:{x:au,y:0,z:0},parentId:"sun",semiMajorAxisM:au},
+  moon
+ ];
+ const position={x:moonPosition.x+10_000+1_000_000,y:0,z:0};
+ const initial=createInitialFlightState(config,position,{x:0,y:0,z:0});
+ const atTenSeconds={...initial,simulationTimeS:10};
+ const state=stepFlight(atTenSeconds,neutral,config,.01,bodies);
+ const propagatedMoon={...moon,positionM:{x:moonPosition.x+10_000,y:0,z:0}};
+ const expected=accelerationFromBody(position,propagatedMoon);
+ assert.ok(Math.abs(state.accelerationMps2.x-expected.x)<1e-12);
+ assert.ok(Math.abs(state.accelerationMps2.y-expected.y)<1e-12);
+ assert.ok(Math.abs(state.accelerationMps2.z-expected.z)<1e-12);
 });

@@ -109,3 +109,14 @@ The initial local orbital scenario uses a geocentric inertial frame with the
 equator. The spacecraft starts at +X with +Y tangential velocity, giving an
 equatorial circular orbit. Earth spin is applied only to rendering at
 7.2921150×10⁻⁵ rad/s; the physical ECI frame does not rotate with the globe.
+
+
+## Hierarchical ephemeris gravity and catalogue loading
+
+The live flight scenario uses JPL Horizons geometric ICRF/TDB state vectors for the Sun, Earth, Moon and Ceres from the local SQLite cache. All states share TDB JD 2451544.5 and Solar System Barycenter origin. Before entering the Earth-centred inertial flight state, the Sun, Moon and Ceres positions and velocities are differenced against the Earth state; Earth is placed at the local origin.
+
+At each 120 Hz physics step, cached source positions are advanced by their inertial velocities from the shared reference epoch using first-order constant-velocity drift. The hierarchy selector starts at the Sun and descends to a child only when the spacecraft is within that child's sphere of influence, using (r_{SOI}=a(m/M)^{2/5}). The current implementation includes Sun → Earth → Moon and Sun → Ceres. This is patched-conic source selection, not full N-body gravity or a full SPICE/Horizons trajectory propagator. The first-order drift is a local short-duration approximation; the seeded vectors are historical J2000 reference states, not current-date ephemerides.
+
+Celestial visual previews are instantiated only after an explicit load action. The loader reuses already loaded meshes, caps its LRU cache at two bodies and disposes evicted geometry/material/texture resources.
+
+The device benchmark warms up for 30 seconds, then measures five minutes. It records the minimum rolling five-second average FPS and maximum rolling five-second p95 frame time; the pass thresholds are at least 30 FPS and at most 33.3 ms p95. The owner must run this benchmark on the physical Galaxy A16. CI/emulator results do not establish the handset's frame rate.

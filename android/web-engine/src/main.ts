@@ -15,9 +15,9 @@ import {
   type FlightState,
   type Vec3
 } from "./simulation/flightDynamics";
-import { EARTH_GRAVITY_BODY } from "./simulation/gravity.ts";
+import { EARTH_GRAVITY_BODY, type GravityBody } from "./simulation/gravity.ts";
 import { evaluateAtmosphericFlightSafety, evaluateOrbitalSafety } from "./simulation/flightSafety.ts";
-import { EARTH_MEAN_RADIUS_M, EARTH_EQUATORIAL_RADIUS_M, EARTH_GM_M3_S2, circularOrbitVelocityMps, elementsFromState } from "./simulation/orbitalMechanics.ts";
+import { ASTRONOMICAL_UNIT_M, EARTH_MEAN_RADIUS_M, EARTH_EQUATORIAL_RADIUS_M, EARTH_GM_M3_S2, MOON_GM_M3_S2, SUN_GM_M3_S2, circularOrbitVelocityMps, elementsFromState } from "./simulation/orbitalMechanics.ts";
 
 // Load the same bundled ICRF/TDB contract used by the Android WebView bridge.
 const astronomyCoordinateContract = await loadAstronomyCoordinateContract();
@@ -33,7 +33,49 @@ function initialEarthOrbitState(config: (typeof SPACECRAFT_CONFIGS)[keyof typeof
     { x: INITIAL_ORBIT_RADIUS_M, y: 0, z: 0 },
     { x: 0, y: circularOrbitVelocityMps(EARTH_GM_M3_S2, INITIAL_ORBIT_RADIUS_M), z: 0 });
 }
-const EARTH_GRAVITY_SOURCES = [EARTH_GRAVITY_BODY];
+function relativeVector(a: Vec3, b: Vec3): Vec3 {
+  return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
+}
+function gravitySourcesFromEphemeris(snapshot: AstronomyEphemerisSnapshot | null): readonly GravityBody[] {
+  if (!snapshot) return [EARTH_GRAVITY_BODY];
+  const body = (targetId: string) => snapshot.bodies.find((candidate) => candidate.targetId === targetId);
+  const sun = body("10");
+  const earth = body("399");
+  const moon = body("301");
+  const ceres = body("1;");
+  if (!sun || !earth || !moon || !ceres) return [EARTH_GRAVITY_BODY];
+  const earthOrigin = { x: earth.xM, y: earth.yM, z: earth.zM };
+  const earthVelocity = { x: earth.vxMps, y: earth.vyMps, z: earth.vzMps };
+  // Transform the common SSB ICRF states into the Earth-centred inertial frame
+  // used by the flight state. Velocities provide local first-order propagation.
+  return [
+    {
+      id: "10", name: "Sun", gravitationalParameterM3PerS2: SUN_GM_M3_S2,
+      positionM: relativeVector({ x: sun.xM, y: sun.yM, z: sun.zM }, earthOrigin),
+      velocityMps: relativeVector({ x: sun.vxMps, y: sun.vyMps, z: sun.vzMps }, earthVelocity),
+      referenceEpochSimulationTimeS: 0, parentId: null
+    },
+    {
+      id: "399", name: "Earth", gravitationalParameterM3PerS2: EARTH_GM_M3_S2,
+      positionM: { x: 0, y: 0, z: 0 }, velocityMps: { x: 0, y: 0, z: 0 },
+      referenceEpochSimulationTimeS: 0, parentId: "10", semiMajorAxisM: ASTRONOMICAL_UNIT_M
+    },
+    {
+      id: "301", name: "Moon", gravitationalParameterM3PerS2: MOON_GM_M3_S2,
+      positionM: relativeVector({ x: moon.xM, y: moon.yM, z: moon.zM }, earthOrigin),
+      velocityMps: relativeVector({ x: moon.vxMps, y: moon.vyMps, z: moon.vzMps }, earthVelocity),
+      referenceEpochSimulationTimeS: 0, parentId: "399", semiMajorAxisM: 384_400_000
+    },
+    {
+      id: "20000001", name: "Ceres", gravitationalParameterM3PerS2: 62.6284e9,
+      positionM: relativeVector({ x: ceres.xM, y: ceres.yM, z: ceres.zM }, earthOrigin),
+      velocityMps: relativeVector({ x: ceres.vxMps, y: ceres.vyMps, z: ceres.vzMps }, earthVelocity),
+      referenceEpochSimulationTimeS: 0, parentId: "10",
+      semiMajorAxisM: 2.769289292143484 * ASTRONOMICAL_UNIT_M
+    }
+  ];
+}
+const EARTH_GRAVITY_SOURCES = gravitySourcesFromEphemeris(astronomySnapshot);
 
 function requireElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);

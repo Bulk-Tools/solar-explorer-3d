@@ -160,9 +160,17 @@ export function stepFlight(state:FlightState,input:FlightControls,c:SpacecraftCo
  // Main engine thrust is along body -Z. Convert body force to inertial frame.
  const forceBody=add({x:0,y:0,z:-mainThrust},rcs);
  const thrustAcceleration=mul(rotateBodyVectorToWorld(state.orientation,forceBody),1/averageMass);
+ // Advance cached ephemeris sources from their common reference epoch using their
+ // instantaneous velocities. This is local first-order drift, not an N-body ephemeris.
+ const gravityBodiesAtCurrentTime=gravityBodies.map(body=>{
+  if(!body.velocityMps)return body;
+  const referenceTime=body.referenceEpochSimulationTimeS??0;
+  const elapsedS=state.simulationTimeS-referenceTime;
+  return{...body,positionM:add(body.positionM,mul(body.velocityMps,elapsedS))};
+ });
  // Re-evaluate the parent/child SOI hierarchy at every fixed physics step.
- const selectedGravityBody=gravityBodies.length>0
-  ?selectHierarchicalGravityBody(state.positionM,gravityBodies):null;
+ const selectedGravityBody=gravityBodiesAtCurrentTime.length>0
+  ?selectHierarchicalGravityBody(state.positionM,gravityBodiesAtCurrentTime):null;
  const gravityAcceleration=selectedGravityBody
   ?accelerationFromBody(state.positionM,selectedGravityBody):ZERO_VECTOR;
  let aerodynamicAcceleration:Vec3=ZERO_VECTOR;
