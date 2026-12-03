@@ -89,7 +89,16 @@ export function parseAstronomySnapshot(json: string, contract: AstronomyCoordina
     return {
       targetId: nonEmptyString(body.targetId, "targetId"), name: nonEmptyString(body.name, "name"),
       xM: finiteNumber(body.xM, "xM"), yM: finiteNumber(body.yM, "yM"), zM: finiteNumber(body.zM, "zM"),
-      vxMps: finiteNumber(body.vxMps, "vxMps"), vyMps: finiteNumber(body.vyMps, "vyMps"), vzMps: finiteNumber(body.vzMps, "vzMps")
+      vxMps: finiteNumber(body.vxMps, "vxMps"), vyMps: finiteNumber(body.vyMps, "vyMps"), vzMps: finiteNumber(body.vzMps, "vzMps"),
+      ...(body.gravitationalParameterM3PerS2 === undefined ? {} : {
+        gravitationalParameterM3PerS2: finiteNumber(body.gravitationalParameterM3PerS2, "gravitationalParameterM3PerS2")
+      }),
+      ...(body.semiMajorAxisM === undefined ? {} : {
+        semiMajorAxisM: finiteNumber(body.semiMajorAxisM, "semiMajorAxisM")
+      }),
+      ...(body.parentId === undefined ? {} : {
+        parentId: nonEmptyString(body.parentId, "parentId")
+      })
     };
   });
   if (bodies.length === 0) throw new Error("Offline ephemeris snapshot contains no state vectors.");
