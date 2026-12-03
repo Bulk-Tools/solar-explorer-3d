@@ -54,13 +54,14 @@
 
 - TypeScript strict compilation and Vite bundle: pending CI.
 - Android debug build and unit tests: pending CI.
-- Android emulator instrumentation tests: pending CI.
+- Android emulator instrumentation tests include a WebView assertion for the rendered canvas, both spacecraft selectors and all five camera modes: pending CI.
 - Physical Samsung Galaxy A16 visual/performance validation: pending.
 - No APK delivered.
 
 ## Known limitations and next tasks
 
 - Procedural spacecraft are visual approximations, not CAD models.
+- Camera mode switching hides the external mesh while cockpit geometry is shown, so the cockpit view is not occluded by the exterior hull.
 - The surface camera is a view mode, not a landing or terrain system.
 - Cockpit displays do not yet receive simulation telemetry; no values are invented.
 - Flight dynamics, propulsion and authoritative spacecraft state belong to Milestone 3.

@@ -123,7 +123,10 @@ const cameraController = new CameraController(camera, renderer.domElement);
 
 function setCameraMode(mode: CameraMode): void {
   cameraController.setMode(mode);
-  activeSpacecraft.cockpitInterior.visible = mode === "cockpit";
+  activeSpacecraft.root.children.forEach((child) => {
+    const isCockpitInterior = child === activeSpacecraft.cockpitInterior;
+    child.visible = mode === "cockpit" ? isCockpitInterior : !isCockpitInterior;
+  });
   const selected = CAMERA_MODES.find((item) => item.id === mode);
   cameraLabel.textContent = selected ? selected.label : mode.toUpperCase();
   cameraButtons.forEach((button) => {

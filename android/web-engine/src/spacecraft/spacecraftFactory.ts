@@ -15,7 +15,7 @@ const darkMaterial = new THREE.MeshStandardMaterial({
   color: 0x172432, metalness: 0.62, roughness: 0.38
 });
 const windowMaterial = new THREE.MeshPhysicalMaterial({
-  color: 0x173c58, metalness: 0.45, roughness: 0.16,
+  color: 0x173c58, metalness: 0.45, roughness: 0.16, transparent: true, opacity: 0.72,
   clearcoat: 0.9, emissive: 0x061827
 });
 
@@ -133,13 +133,13 @@ function createCockpitInterior(id: SpacecraftId): THREE.Group {
   });
 
   addBox(interior, new THREE.Vector3(2.9, 0.16, 0.72),
-    new THREE.Vector3(0, -0.25, -0.72), panelMaterial,
+    new THREE.Vector3(0, -0.25, -1.48), panelMaterial,
     new THREE.Euler(-0.12, 0, 0));
 
   addBox(interior, new THREE.Vector3(0.12, 0.62, 0.12),
-    new THREE.Vector3(-1.42, 0.2, -0.9), trimMaterial);
+    new THREE.Vector3(-1.42, 0.2, -1.42), trimMaterial);
   addBox(interior, new THREE.Vector3(0.12, 0.62, 0.12),
-    new THREE.Vector3(1.42, 0.2, -0.9), trimMaterial);
+    new THREE.Vector3(1.42, 0.2, -1.42), trimMaterial);
 
   const screenLabels = id === "space-shuttle"
     ? ["ORBITER SYSTEMS", "PAYLOAD / OMS", "RCS / ELECTRICAL"]
@@ -175,7 +175,7 @@ function createCockpitInterior(id: SpacecraftId): THREE.Group {
       new THREE.PlaneGeometry(0.58, 0.29),
       new THREE.MeshBasicMaterial({ map: texture })
     );
-    screen.position.set(-0.72 + i * 0.72, -0.17, -0.345);
+    screen.position.set(-0.72 + i * 0.72, -0.17, -1.24);
     interior.add(screen);
   }
 
@@ -187,7 +187,7 @@ function createCockpitInterior(id: SpacecraftId): THREE.Group {
         : trimMaterial
     );
     button.rotation.x = Math.PI / 2;
-    button.position.set(-1.05 + (i % 6) * 0.42, -0.11, -0.31 + Math.floor(i / 6) * 0.19);
+    button.position.set(-1.05 + (i % 6) * 0.42, -0.11, -1.29 - Math.floor(i / 6) * 0.19);
     interior.add(button);
   }
 
