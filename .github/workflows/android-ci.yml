@@ -37,8 +37,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: android/web-engine/package-lock.json
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
