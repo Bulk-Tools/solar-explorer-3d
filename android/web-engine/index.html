@@ -19,6 +19,9 @@
     .telemetry-grid { margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;text-align:right; }
     .telemetry-grid span { color:#8edfff; }
     .telemetry .muted { color:#91aabd; }
+    .camera-zoom { position:absolute;right:max(12px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:grid;gap:8px;pointer-events:auto; }
+    .camera-zoom button { width:42px;min-width:42px;height:42px;min-height:42px;border-radius:50%;font-size:20px;line-height:1;box-shadow:0 2px 12px rgba(0,0,0,.45); }
+    .camera-zoom button:disabled { opacity:.35; }
     .hint { position:absolute;left:max(12px,env(safe-area-inset-left));bottom:calc(52px + env(safe-area-inset-bottom));font-size:8px;letter-spacing:.06em;color:#8aa5b9;text-shadow:0 1px 4px #000; }
     .dock { position:absolute;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));max-height:38vh;overflow:hidden;display:flex;flex-direction:column;gap:6px;pointer-events:auto;padding:7px;border:1px solid var(--line);border-radius:12px;background:var(--panel);backdrop-filter:blur(12px); }
     .dock-header { display:flex;align-items:center;justify-content:space-between;gap:8px; }
@@ -75,7 +78,11 @@
         <div class="muted">RADIATION: NOT MODELLED · TPS LIMIT: NOT CONFIGURED</div>
       </div>
     </div>
-    <div class="hint">HOLD RCS BUTTONS TO TRANSLATE / ROTATE · THROTTLE DRIVES FORWARD (-Z)</div>
+    <div class="camera-zoom" role="group" aria-label="Camera distance controls">
+      <button id="camera-zoom-in" type="button" aria-label="Zoom camera in" title="Zoom in">+</button>
+      <button id="camera-zoom-out" type="button" aria-label="Zoom camera out" title="Zoom out">−</button>
+    </div>
+    <div class="hint">DRAG TO LOOK · PINCH OR USE + / − TO CHANGE CAMERA DISTANCE · RIGHT-DRAG TO PAN IN FREE VIEW</div>
     <div class="dock collapsed" id="control-dock">
       <div class="dock-header">
         <div class="dock-label">FLIGHT CONTROLS</div>

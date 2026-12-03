@@ -50,6 +50,8 @@ const app = requireElement<HTMLDivElement>("#app");
 const status = requireElement<HTMLDivElement>("#system-status");
 const astronomyStateHud = requireElement<HTMLElement>("#astronomy-state");
 const cameraLabel = requireElement<HTMLSpanElement>("#camera-label");
+const zoomInButton = requireElement<HTMLButtonElement>("#camera-zoom-in");
+const zoomOutButton = requireElement<HTMLButtonElement>("#camera-zoom-out");
 const spacecraftLabel = requireElement<HTMLSpanElement>("#spacecraft-label");
 const speedValue = requireElement<HTMLElement>("#speed-value");
 const accelerationValue = requireElement<HTMLElement>("#acceleration-value");
@@ -276,6 +278,8 @@ const catalogueLoader = new LazyCelestialBodyLoader(scene, undefined, 2);
 let activeCatalogueVisualId: string | null = null;
 let activeCatalogueVisualGroup: THREE.Group | null = null;
 const cameraController = new CameraController(camera, renderer.domElement);
+zoomInButton.addEventListener("click", () => cameraController.zoomIn());
+zoomOutButton.addEventListener("click", () => cameraController.zoomOut());
 
 function setCameraMode(mode: CameraMode): void {
   cameraController.setMode(mode);
@@ -291,6 +295,9 @@ function setCameraMode(mode: CameraMode): void {
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
   });
+  const cockpitView = mode === "cockpit";
+  zoomInButton.disabled = cockpitView;
+  zoomOutButton.disabled = cockpitView;
 }
 
 dockToggle.addEventListener("click", () => {
