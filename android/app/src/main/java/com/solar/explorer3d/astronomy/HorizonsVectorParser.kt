@@ -1,6 +1,7 @@
 package com.solar.explorer3d.astronomy
 
 import java.util.UUID
+import java.security.MessageDigest
 
 /**
  * Strict parser for the labeled VECTORS table returned in the JSON "result"
@@ -134,12 +135,17 @@ object HorizonsVectorParser {
             validToTdbJd = rows.last().epochTdbJd,
             uncertaintyDescription = uncertainty,
             version = "Horizons API $apiSignatureVersion" + if (sourceModel.isNotBlank()) "; $sourceModel" else "",
-            attribution = "NASA/JPL Solar System Dynamics Group, Horizons System; $targetLabel; $centerLabel"
+            attribution = "NASA/JPL Solar System Dynamics Group, Horizons System; $targetLabel; $centerLabel",
+            sha256 = sha256(resultText)
         )
         val imported = ImportedEphemeris(passport, rows, targetLabel, centerLabel)
         imported.validate()
         return imported
     }
+
+    private fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
     private fun metadataValue(text: String, label: String): String {
         val pattern = Regex("""(?m)^\s*${Regex.escape(label)}\s*:\s*(.+?)\s*$""")

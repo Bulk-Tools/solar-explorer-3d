@@ -63,6 +63,7 @@ class HorizonsApiClient(
         try {
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                ?: throw IllegalStateException("JPL Horizons returned HTTP $status without an error body.")
             val body = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             require(status in 200..299) { "JPL Horizons HTTP $status: $body" }
             val json = JSONObject(body)

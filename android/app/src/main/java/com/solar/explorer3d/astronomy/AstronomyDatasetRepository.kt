@@ -158,7 +158,8 @@ class AstronomyDatasetRepository(private val database: SolarExplorerDatabase) {
             put("sha256", passport.sha256)
             put("dataset_kind", kind)
         }
-        db.insertWithOnConflict("ephemeris_datasets", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        val updated = db.update("ephemeris_datasets", values, "id = ?", arrayOf(passport.datasetId))
+        if (updated == 0) db.insertOrThrow("ephemeris_datasets", null, values)
     }
 
     private fun ContentValues.putNullable(key: String, value: Double?) {

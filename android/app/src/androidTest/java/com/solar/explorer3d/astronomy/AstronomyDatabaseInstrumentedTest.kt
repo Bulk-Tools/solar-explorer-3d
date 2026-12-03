@@ -47,6 +47,62 @@ class AstronomyDatabaseInstrumentedTest {
         context.deleteDatabase(SolarExplorerDatabase.DATABASE_NAME)
     }
 
+ 
+    @Test
+    fun spiceManifestAndCachedStatesShareOnePassportWithoutCascadeDeletion() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase(SolarExplorerDatabase.DATABASE_NAME)
+        val helper = SolarExplorerDatabase(context)
+        val repository = AstronomyDatasetRepository(helper)
+        val manifest = SpiceKernelManifest(
+            "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/meta.tm",
+            "2026-12-03T12:00:00Z", "NAIF generic kernels", "J2000", "TDB",
+            2451545.0, 2451546.0, "NASA/JPL NAIF",
+            listOf(SpiceKernelEntry("de440.bsp", "SPK"))
+        )
+        val imported = SpiceStateVectorCsvParser.parse(
+            "ET_SECONDS,X_KM,Y_KM,Z_KM,VX_KM_S,VY_KM_S,VZ_KM_S\n0,1,2,3,4,5,6\n",
+            manifest, "spice-shared", "399", "0", "2026-12-03T12:00:00Z"
+        )
+        repository.saveSpiceManifest(imported.passport, manifest, mapOf("de440.bsp" to "a".repeat(64)))
+        repository.saveEphemeris(imported)
+        assertTrue(repository.hasCachedCoverage("399", "0", 2451545.0))
+        helper.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM spice_kernel_files WHERE dataset_id='spice-shared'", null
+        ).use { assertTrue(it.moveToFirst() && it.getInt(0) == 1) }
+        helper.close()
+        context.deleteDatabase(SolarExplorerDatabase.DATABASE_NAME)
+    }
+
+    @Test
+    fun pds4ProductPassportAndLabelMetadataPersistTogether() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase(SolarExplorerDatabase.DATABASE_NAME)
+        val helper = SolarExplorerDatabase(context)
+        val repository = AstronomyDatasetRepository(helper)
+        val metadata = Pds4ProductMetadata(
+            "urn:nasa:pds:test:product:1", "1.0", "2026-01-01",
+            "Test PDS4 Product", "NASA Planetary Data System", "test.img", 128L, null
+        )
+        val passport = DatasetPassport(
+            "pds4-test", AstronomyDataSource.NASA_PDS,
+            "https://pds.nasa.gov/test/label.xml", "2026-12-03T12:00:00Z",
+            "label-defined", "TDB", "not applicable", "not applicable",
+            2451545.0, 2451545.0, "No ephemeris covariance applies to this PDS image product.",
+            "PDS4 1.0; urn:nasa:pds:test:product:1", "NASA Planetary Data System"
+        )
+        repository.savePdsProduct(passport, metadata, "b".repeat(64))
+        helper.readableDatabase.rawQuery(
+            "SELECT logical_identifier, label_sha256 FROM pds_products WHERE dataset_id='pds4-test'", null
+        ).use {
+            assertTrue(it.moveToFirst())
+            assertEquals(metadata.logicalIdentifier, it.getString(0))
+            assertEquals("b".repeat(64), it.getString(1))
+        }
+        helper.close()
+        context.deleteDatabase(SolarExplorerDatabase.DATABASE_NAME)
+    }
+
     @Test
     fun ephemerisIsPersistedAndReadableWithoutNetwork() {
         val context = ApplicationProvider.getApplicationContext<Context>()
