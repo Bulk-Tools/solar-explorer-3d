@@ -1,4 +1,4 @@
-import { totalGravitationalAcceleration, type GravityBody } from "./gravity";
+import { totalGravitationalAcceleration, type GravityBody } from "./gravity.ts";
 /**
  * Deterministic 6DOF rigid-body flight dynamics. SI units throughout.
  * Body axes: +X starboard, +Y up, -Z forward. Quaternion maps body to inertial.

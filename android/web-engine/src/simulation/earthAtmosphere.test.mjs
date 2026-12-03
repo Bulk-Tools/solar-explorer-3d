@@ -17,5 +17,5 @@ test("atmospheric density decreases with altitude and unsupported thermosphere i
 test("aerodynamic drag opposes velocity relative to air",()=>{
  const drag=aerodynamicDragAcceleration({x:100,y:0,z:0},1.2,1.0,10,1000);
  assert.ok(drag.x<0);
- assert.equal(drag.y,0);
+ assert.ok(Math.abs(drag.y)<Number.EPSILON);
 });

@@ -1,5 +1,5 @@
 import type { Vec3 } from "./flightDynamics";
-import { EARTH_GM_M3_S2 } from "./orbitalMechanics";
+import { EARTH_GM_M3_S2 } from "./orbitalMechanics.ts";
 
 export interface GravityBody {
   readonly id: string;
