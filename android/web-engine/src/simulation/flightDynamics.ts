@@ -144,7 +144,12 @@ export function stepFlight(state:FlightState,input:FlightControls,c:SpacecraftCo
  const controls=normalizeControls(input);
  const requestedMain=controls.throttle*c.engineMaxThrustN;
  const requestedRcs=mul(controls.translation,c.rcsMaxForceN);
- const requestedTorque=mul(controls.rotation,c.rcsMaxTorqueNm);
+ // The pilot yaw axis also commands a modest body-roll RCS component so a heading change
+ // produces an aircraft-like bank. Both components are real actuator torque integrated below.
+ const yawBankAssistRatio=0.35;
+ const mixedRotation={x:controls.rotation.x,y:controls.rotation.y,
+  z:controls.rotation.z-controls.rotation.y*yawBankAssistRatio};
+ const requestedTorque=mul(mixedRotation,c.rcsMaxTorqueNm);
  const mainFlow=requestedMain/(c.engineSpecificImpulseS*G0_MPS2);
  const rcsEquivalent=magnitude(requestedRcs)+magnitude(requestedTorque)/c.rcsLeverArmM;
  const rcsFlow=rcsEquivalent/(c.rcsSpecificImpulseS*G0_MPS2);
