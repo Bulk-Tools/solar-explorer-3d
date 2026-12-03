@@ -38,6 +38,10 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Install web-engine dependencies
+        working-directory: android/web-engine
+        run: npm ci --no-audit --no-fund
+
       - name: Run deterministic flight simulation tests
         working-directory: android/web-engine
         run: npm test
