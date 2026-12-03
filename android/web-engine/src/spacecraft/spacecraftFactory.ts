@@ -7,6 +7,7 @@ export interface SpacecraftVisual {
   displayName: string;
   root: THREE.Group;
   cockpitInterior: THREE.Group;
+  instrumentScreens: Array<{ canvas: HTMLCanvasElement; texture: THREE.CanvasTexture }>;
 }
 
 const sharedHull = (color: number) =>
@@ -123,7 +124,7 @@ function createThermalTiles(parent: THREE.Group): void {
   parent.add(tiles);
 }
 
-function createCockpitInterior(id: SpacecraftId): THREE.Group {
+function createCockpitInterior(id: SpacecraftId, instrumentScreens: Array<{ canvas: HTMLCanvasElement; texture: THREE.CanvasTexture }>): THREE.Group {
   const interior = new THREE.Group();
   const panelMaterial = new THREE.MeshStandardMaterial({
     color: 0x172637, metalness: 0.48, roughness: 0.42
@@ -171,6 +172,7 @@ function createCockpitInterior(id: SpacecraftId): THREE.Group {
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
+    instrumentScreens.push({ canvas, texture });
     const screen = new THREE.Mesh(
       new THREE.PlaneGeometry(0.58, 0.29),
       new THREE.MeshBasicMaterial({ map: texture })
@@ -338,13 +340,41 @@ function createOrbiter(id: SpacecraftId): THREE.Group {
 
 export function createSpacecraft(id: SpacecraftId): SpacecraftVisual {
   const root = createOrbiter(id);
-  const cockpitInterior = createCockpitInterior(id);
+  const instrumentScreens: Array<{ canvas: HTMLCanvasElement; texture: THREE.CanvasTexture }> = [];
+  const cockpitInterior = createCockpitInterior(id, instrumentScreens);
   root.add(cockpitInterior);
 
   return {
     id,
     displayName: id === "space-shuttle" ? "SPACE SHUTTLE ORBITER" : "DEEP SPACE SHUTTLE",
     root,
-    cockpitInterior
+    cockpitInterior,
+    instrumentScreens
   };
+}
+
+export function updateSpacecraftDisplays(
+  spacecraft: SpacecraftVisual,
+  panels: ReadonlyArray<{ title: string; lines: ReadonlyArray<string> }>
+): void {
+  spacecraft.instrumentScreens.forEach((screen, index) => {
+    const panel = panels[index];
+    const context = screen.canvas.getContext("2d");
+    if (!panel || !context) return;
+
+    context.fillStyle = "#06111d";
+    context.fillRect(0, 0, screen.canvas.width, screen.canvas.height);
+    context.strokeStyle = "#3e8eb4";
+    context.lineWidth = 5;
+    context.strokeRect(12, 12, 488, 232);
+    context.fillStyle = "#8edfff";
+    context.font = "bold 27px monospace";
+    context.fillText(panel.title, 28, 54);
+    context.fillStyle = "#d6e9f4";
+    context.font = "22px monospace";
+    panel.lines.slice(0, 5).forEach((line, lineIndex) => {
+      context.fillText(line.slice(0,  32), 28, 104 + lineIndex *  32);
+    });
+    screen.texture.needsUpdate = true;
+  });
 }
