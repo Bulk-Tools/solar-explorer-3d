@@ -43,9 +43,6 @@ export class CameraController {
   }
 
   update(spacecraft: THREE.Object3D): void {
-    // Aim below the vehicle centre so the spacecraft stays above the lower-screen control dock.
-    const lookTarget = spacecraft.localToWorld(new THREE.Vector3(0, -1.35, -0.8));
-
     if (this.mode === "cockpit") {
       this.camera.position.copy(
         spacecraft.localToWorld(new THREE.Vector3(0, 0.2, -1.08))
@@ -67,7 +64,17 @@ export class CameraController {
       Math.sin(this.pitch) * this.distance + (this.mode === "chase" ? 2.1 : this.mode === "surface" ? 1.1 : 1.4),
       Math.cos(this.yaw) * horizontal
     );
-    if (this.mode === "free") offset.y += 0.6;
+    if (this.mode === "free") {
+      // Free exploration is inertial/world-frame: spacecraft attitude must not rotate the camera offset.
+      const worldPosition = spacecraft.getWorldPosition(new THREE.Vector3());
+      this.camera.position.copy(worldPosition).add(offset);
+      this.camera.up.set(0, 1, 0);
+      this.camera.lookAt(worldPosition);
+      return;
+    }
+
+    // Chase, inspection and surface views intentionally remain spacecraft-relative.
+    const lookTarget = spacecraft.localToWorld(new THREE.Vector3(0, -1.35, -0.8));
     this.camera.position.copy(spacecraft.localToWorld(offset));
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(lookTarget);
