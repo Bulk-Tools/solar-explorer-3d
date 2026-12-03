@@ -1,0 +1,46 @@
+# Temporary one-time lockfile generation for the Android web engine.
+# Remove this workflow after package-lock.json has been committed.
+name: Generate web-engine npm lockfile
+
+on:
+  push:
+    branches:
+      - feature/android-foundation
+    paths:
+      - .github/workflows/npm-lockfile-bootstrap.yml
+
+permissions:
+  contents: write
+
+jobs:
+  generate-lockfile:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out implementation branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Generate npm lockfile
+        working-directory: android/web-engine
+        run: npm install --no-audit --no-fund
+
+      - name: Commit lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/web-engine/package-lock.json
+          if git diff --cached --quiet; then
+            echo "No package-lock.json changes to commit."
+            exit 0
+          fi
+          git commit -m "build(web): commit npm dependency lockfile"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
