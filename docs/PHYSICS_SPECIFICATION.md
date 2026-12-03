@@ -88,8 +88,11 @@ No altitude, temperature or radiation value is fabricated while its model is abs
   excess speed relative to the flyby body; this is not a full ephemeris-quality
   multi-body integration.
 - An RK4 two-body numerical propagator is available for orbital validation.
-- Lambert targeting, full n-body assists, rendezvous and docking guidance remain
-  unimplemented.
+- Close-range rendezvous targeting uses the two-impulse Clohessy–Wiltshire
+  linearized model about a circular reference orbit. This is not a full
+  nonlinear docking controller; collision avoidance and contact dynamics remain
+  future work.
+- Lambert targeting and full n-body assists remain unimplemented.
 - The US Standard Atmosphere 1976 helper uses geopotential altitude and is
   explicitly bounded to 0–86 km. It is not a thermosphere model. Drag helper
   requires externally supplied Cd, area, mass and velocity relative to air;
@@ -109,3 +112,12 @@ No altitude, temperature or radiation value is fabricated while its model is abs
 - Only the surface-intersection warning is currently wired to the Earth-orbit
   HUD. Burn and thermal warning functions await a mission burn plan and a
   sourced spacecraft TPS limit respectively.
+
+
+## Earth reference-frame convention
+
+The initial local orbital scenario uses a geocentric inertial frame with the
++Z axis aligned to Earth's mean rotation axis and the X–Y plane aligned to the
+equator. The spacecraft starts at +X with +Y tangential velocity, giving an
+equatorial circular orbit. Earth spin is applied only to rendering at
+7.2921150×10⁻⁵ rad/s; the physical ECI frame does not rotate with the globe.

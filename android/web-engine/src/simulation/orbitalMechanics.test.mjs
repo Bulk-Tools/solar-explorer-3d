@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EARTH_GM_M3_S2, EARTH_EQUATORIAL_RADIUS_M, escapeVelocityMps, circularOrbitVelocityMps, elementsFromState, stateFromElements, propagateKeplerian, hohmannTransfer, circularizationDeltaV, propagateTwoBodyRK4, gravityAssistVelocity, collinearLagrangePoints } from "./orbitalMechanics.ts";
+import { EARTH_GM_M3_S2, EARTH_EQUATORIAL_RADIUS_M, escapeVelocityMps, circularOrbitVelocityMps, elementsFromState, stateFromElements, propagateKeplerian, hohmannTransfer, circularizationDeltaV, propagateTwoBodyRK4, gravityAssistVelocity, collinearLagrangePoints, planClohessyWiltshireRendezvous, propagateClohessyWiltshire } from "./orbitalMechanics.ts";
 
 const frame={referenceFrame:"Earth-centred inertial (ECI), J2000-aligned axes",timeScale:"TDB"};
 const close=(a,b,tolerance)=>assert.ok(Math.abs(a-b)<=tolerance,Math.abs(a-b)+" exceeds "+tolerance);
@@ -71,6 +71,23 @@ test("CR3BP collinear Lagrange points are correctly ordered for Earth-Moon mass 
 });
 test("patched-conic gravity assist preserves planet-relative hyperbolic excess speed",()=>{
  const incoming={x:0,y:12_000,z:0},planet={x:29_000,y:0,z:0};
- const outgoing=gravityAssistVelocity(planet,incoming,4.9028e12,1_900_000,1);
+ const outgoing=gravityAssistVelocity(planet,incoming,4.9028e12,1_900_000,{x:1,y:0,z:0});
  close(Math.hypot(outgoing.x-planet.x,outgoing.y-planet.y,outgoing.z-planet.z),12_000,1e-8);
+});
+
+test("Clohessy-Wiltshire two-impulse rendezvous targets zero relative position and velocity",()=>{
+ const referenceRadius=EARTH_EQUATORIAL_RADIUS_M+400_000;
+ const meanMotion=Math.sqrt(EARTH_GM_M3_S2/(referenceRadius**3));
+ const initial={positionM:{x:120,y:45,z:18},velocityMps:{x:0.02,y:-0.01,z:0.005}};
+ const tof=900;
+ const burns=planClohessyWiltshireRendezvous(initial,meanMotion,tof);
+ const afterDeparture={positionM:initial.positionM,velocityMps:{
+  x:initial.velocityMps.x+burns.departureDeltaVMps.x,
+  y:initial.velocityMps.y+burns.departureDeltaVMps.y,
+  z:initial.velocityMps.z+burns.departureDeltaVMps.z
+ }};
+ const atTarget=propagateClohessyWiltshire(afterDeparture,meanMotion,tof);
+ close(Math.hypot(atTarget.positionM.x,atTarget.positionM.y,atTarget.positionM.z),0,1e-6);
+ close(Math.hypot(atTarget.velocityMps.x+burns.arrivalDeltaVMps.x,
+  atTarget.velocityMps.y+burns.arrivalDeltaVMps.y,atTarget.velocityMps.z+burns.arrivalDeltaVMps.z),0,1e-8);
 });

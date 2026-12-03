@@ -63,3 +63,7 @@ Additional Milestone 4 tests cover:
 - Orbital surface-intersection, rocket-equation fuel and configured thermal
   limit warnings.
 - Lift direction and Sutton–Graves heating-correlation velocity scaling.
+
+- Clohessy–Wiltshire rendezvous tests verify that the planned departure and
+  arrival impulses drive relative position and velocity to the target state
+  under the model's circular-reference-orbit assumptions.

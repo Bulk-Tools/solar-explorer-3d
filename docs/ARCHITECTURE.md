@@ -88,3 +88,11 @@ Cockpit and HUD values are derived from the authoritative simulation state. Alti
 The globe now uses deterministic procedural continent and cloud textures plus
 an atmosphere-glow shell. These are explicitly labelled procedural
 illustrations, not NASA PDS observations or geographically authoritative maps.
+
+
+- The Earth render pole is aligned with the physical ECI +Z axis. The globe's
+  visual spin uses the nominal Earth angular rate; it is presentation-only and
+  does not rotate the inertial physics frame.
+- Close-range rendezvous planning uses Clohessy–Wiltshire equations in the
+  radial/transverse/normal (RTN) frame for a circular reference orbit. It is a
+  linearized two-impulse targeting model, not docking contact simulation.

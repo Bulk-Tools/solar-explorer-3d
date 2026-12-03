@@ -53,3 +53,5 @@
 - Hohmann and circularization helpers are ideal two-body calculations. L1/L2/L3, full gravity assists, Lambert rendezvous and docking guidance are not implemented.
 - No claim of full Milestone 4 acceptance is made until remaining scope and validation are complete.
 - No APK delivered.
+
+- Additional Milestone 4 refinement staged: explicit flyby-plane normal, Clohessy–Wiltshire rendezvous targeting, equatorial ECI initial orbit and Earth rendering spin-rate correction. CI run pending for this follow-up.

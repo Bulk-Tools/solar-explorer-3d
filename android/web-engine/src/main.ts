@@ -18,12 +18,13 @@ import { EARTH_EQUATORIAL_RADIUS_M, EARTH_GM_M3_S2, circularOrbitVelocityMps, el
 
 // Earth radius maps to the globe 8 render units; spacecraft geometry remains presentation-scaled.
 const METRES_TO_SCENE_UNITS = 8 / EARTH_EQUATORIAL_RADIUS_M;
+const EARTH_ROTATION_RATE_RAD_S = 7.2921150e-5;
 const INITIAL_ORBIT_ALTITUDE_M = 400_000;
 const INITIAL_ORBIT_RADIUS_M = EARTH_EQUATORIAL_RADIUS_M + INITIAL_ORBIT_ALTITUDE_M;
 function initialEarthOrbitState(config: (typeof SPACECRAFT_CONFIGS)[keyof typeof SPACECRAFT_CONFIGS]): FlightState {
   return createInitialFlightState(config,
     { x: INITIAL_ORBIT_RADIUS_M, y: 0, z: 0 },
-    { x: 0, y: 0, z: circularOrbitVelocityMps(EARTH_GM_M3_S2, INITIAL_ORBIT_RADIUS_M) });
+    { x: 0, y: circularOrbitVelocityMps(EARTH_GM_M3_S2, INITIAL_ORBIT_RADIUS_M), z: 0 });
 }
 const EARTH_GRAVITY_SOURCES = [EARTH_GRAVITY_BODY];
 
@@ -113,6 +114,7 @@ const earth = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ color: 0x1c5f9c, roughness: 0.92, metalness: 0.02 })
 );
 earth.position.set(0, 0, 0);
+earth.rotation.x = Math.PI / 2; // align the rendered globe pole with the ECI +Z axis
 scene.add(earth);
 earth.add(new THREE.Mesh(
   new THREE.SphereGeometry(8.18, 48, 32),

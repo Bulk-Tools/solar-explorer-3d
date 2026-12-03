@@ -197,13 +197,82 @@ export function circularizationDeltaV(state:CartesianState,muM3S2:number):Vec3 {
 }
 
 /** Patched-conic flyby. Returns outgoing inertial velocity; planet velocity is inertial. */
-export function gravityAssistVelocity(planetVelocityMps:Vec3,incomingRelativeVelocityMps:Vec3,
- bodyMuM3S2:number,periapsisRadiusM:number,turnSide:-1|1):Vec3{
+export interface RelativeStateRTN {
+ readonly positionM:Vec3;
+ readonly velocityMps:Vec3;
+}
+export interface RendezvousBurns {
+ readonly departureDeltaVMps:Vec3;
+ readonly arrivalDeltaVMps:Vec3;
+ readonly timeOfFlightS:number;
+ readonly model:"Clohessy-Wiltshire linearized circular-reference-orbit";
+}
+
+/** Linearized Hill/Clohessy–Wiltshire relative-motion propagation in RTN axes. */
+export function propagateClohessyWiltshire(
+ state:RelativeStateRTN,meanMotionRadS:number,elapsedSeconds:number
+):RelativeStateRTN{
+ if(!(meanMotionRadS>0)||!Number.isFinite(elapsedSeconds))throw new RangeError("CW mean motion and elapsed time are invalid.");
+ const n=meanMotionRadS,t=elapsedSeconds,nt=n*t,s=Math.sin(nt),c=Math.cos(nt);
+ const x=state.positionM.x,y=state.positionM.y,z=state.positionM.z;
+ const vx=state.velocityMps.x,vy=state.velocityMps.y,vz=state.velocityMps.z;
+ return{
+  positionM:{
+   x:(4-3*c)*x+(s/n)*vx+(2*(1-c)/n)*vy,
+   y:6*(s-nt)*x+y-(2*(1-c)/n)*vx+((4*s-3*nt)/n)*vy,
+   z:c*z+(s/n)*vz
+  },
+  velocityMps:{
+   x:3*n*s*x+c*vx+2*s*vy,
+   y:6*n*(c-1)*x-2*s*vx+(4*c-3)*vy,
+   z:-n*s*z+c*vz
+  }
+ };
+}
+
+/**
+ * Two-impulse linearized rendezvous targeting zero relative position and
+ * velocity after a specified coast time. Valid only for close-range motion
+ * about a circular reference orbit and a nonsingular transfer duration.
+ */
+export function planClohessyWiltshireRendezvous(
+ initial:RelativeStateRTN,meanMotionRadS:number,timeOfFlightS:number
+):RendezvousBurns{
+ if(!(meanMotionRadS>0)||!(timeOfFlightS>0)||!Number.isFinite(timeOfFlightS))
+  throw new RangeError("Rendezvous mean motion and flight time must be positive.");
+ const n=meanMotionRadS,nt=n*timeOfFlightS,s=Math.sin(nt),c=Math.cos(nt);
+ const p=initial.positionM,v=initial.velocityMps;
+ const rrX=(4-3*c)*p.x,rrY=6*(s-nt)*p.x+p.y,rrZ=c*p.z;
+ const m11=s/n,m12=2*(1-c)/n,m21=-2*(1-c)/n,m22=(4*s-3*nt)/n,m33=s/n;
+ const determinant=m11*m22-m12*m21;
+ if(Math.abs(determinant)<1e-12||Math.abs(m33)<1e-12)
+  throw new RangeError("Rendezvous transfer matrix is singular at this flight time.");
+ const requiredVelocity={
+  x:-(m22*rrX-m12*rrY)/determinant,
+  y:-(-m21*rrX+m11*rrY)/determinant,
+  z:-rrZ/m33
+ };
+ const departure={x:requiredVelocity.x-v.x,y:requiredVelocity.y-v.y,z:requiredVelocity.z-v.z};
+ const coast=propagateClohessyWiltshire({positionM:p,velocityMps:requiredVelocity},n,timeOfFlightS);
+ return{
+  departureDeltaVMps:departure,
+  arrivalDeltaVMps:{x:-coast.velocityMps.x,y:-coast.velocityMps.y,z:-coast.velocityMps.z},
+  timeOfFlightS,model:"Clohessy-Wiltshire linearized circular-reference-orbit"
+ };
+}
+
+/** Patched-conic flyby; caller supplies the physical flyby-plane normal. */
+export function gravityAssistVelocity(
+ planetVelocityMps:Vec3,incomingRelativeVelocityMps:Vec3,bodyMuM3S2:number,
+ periapsisRadiusM:number,flybyPlaneNormal:Vec3
+):Vec3{
  const speed=norm(incomingRelativeVelocityMps);
  if(!(speed>0)||!(bodyMuM3S2>0)||!(periapsisRadiusM>0))throw new RangeError("Flyby speed, GM and periapsis must be positive.");
- const turn=2*Math.asin(1/(1+periapsisRadiusM*speed*speed/bodyMuM3S2))*turnSide;
- const referenceAxis=Math.abs(incomingRelativeVelocityMps.z/speed)<0.9?{x:0,y:0,z:1}:{x:0,y:1,z:0};
- const axis=unit(cross(incomingRelativeVelocityMps,referenceAxis));
+ const velocityDirection=unit(incomingRelativeVelocityMps);
+ const projectedNormal=sub(flybyPlaneNormal,mul(velocityDirection,dot(flybyPlaneNormal,velocityDirection)));
+ if(norm(projectedNormal)<1e-12)throw new RangeError("Flyby-plane normal cannot be parallel to incoming excess velocity.");
+ const axis=unit(projectedNormal);
+ const turn=2*Math.asin(1/(1+periapsisRadiusM*speed*speed/bodyMuM3S2));
  const cosine=Math.cos(turn),sine=Math.sin(turn);
  const rotated=add(add(mul(incomingRelativeVelocityMps,cosine),mul(cross(axis,incomingRelativeVelocityMps),sine)),
   mul(axis,dot(axis,incomingRelativeVelocityMps)*(1-cosine)));

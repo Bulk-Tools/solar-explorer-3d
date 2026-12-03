@@ -31,3 +31,7 @@
 - Added orbital surface-intersection, ideal burn-fuel budget and configured thermal-limit safety evaluations.
 - Replaced the plain Earth colour sphere with explicitly labelled procedural continent/cloud textures and an atmosphere glow.
 - HUD now reports calculated two-body surface-intersection warnings; unmodelled hazards remain unreported.
+
+- Added two-impulse Clohessy–Wiltshire close-range rendezvous targeting with explicit circular-orbit/RTN assumptions.
+- Corrected the initial Earth orbit to the equatorial plane and aligned the rendered pole with ECI +Z; visual spin now uses Earth's nominal angular rate.
+- Patched-conic gravity-assist calculations now require an explicit flyby-plane normal instead of selecting an implicit plane.
