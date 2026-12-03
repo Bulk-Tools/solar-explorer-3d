@@ -13,6 +13,9 @@ export interface AstronomyEphemerisBody {
   readonly targetId: string; readonly name: string;
   readonly xM: number; readonly yM: number; readonly zM: number;
   readonly vxMps: number; readonly vyMps: number; readonly vzMps: number;
+  readonly gravitationalParameterM3PerS2?: number;
+  readonly semiMajorAxisM?: number;
+  readonly parentId?: string;
 }
 export interface AstronomyEphemerisSnapshot {
   readonly referenceFrame: "ICRF"; readonly timeScale: "TDB";
