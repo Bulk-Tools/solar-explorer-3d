@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#030712" />
+  <meta name="description" content="Solar Explorer 3D spacecraft simulator" />
+  <title>Solar Explorer 3D</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, Roboto, Arial, sans-serif; }
+    * { box-sizing: border-box; }
+    html, body, #app { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #030712; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .hud { position: fixed; inset: 0; pointer-events: none; color: #e5f3ff; }
+    .topbar { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+    .brand { font-size: 11px; letter-spacing: .2em; color: #8edfff; font-weight: 700; }
+    .status { margin-top: 5px; font-size: 10px; color: #a5b4c8; letter-spacing: .12em; }
+    .telemetry { text-align: right; font: 10px/1.7 ui-monospace, monospace; color: #b8d6e8; }
+    .bottom { position: absolute; left: 14px; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 10px; pointer-events: auto; }
+    button { min-height: 42px; border: 1px solid #28506b; border-radius: 8px; padding: 0 15px; color: #dff6ff; background: rgba(7, 22, 39, .88); font-size: 11px; letter-spacing: .08em; font-weight: 700; }
+    button.active { border-color: #62d6ff; background: rgba(15, 75, 105, .9); }
+    .hint { position: absolute; left: 16px; bottom: 76px; font-size: 10px; color: #7893a8; }
+    .error { position: absolute; inset: 35% 10% auto; text-align: center; color: #ffb4b4; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div class="hud">
+    <div class="topbar">
+      <div>
+        <div class="brand">SOLAR EXPLORER 3D</div>
+        <div class="status" id="system-status">INITIALISING FLIGHT SYSTEMS</div>
+      </div>
+      <div class="telemetry">
+        <div>MISSION: DEEP SPACE TEST</div>
+        <div>MODE: <span id="camera-label">EXTERNAL</span></div>
+        <div>RENDER: WEBGL 2</div>
+      </div>
+    </div>
+    <div class="hint">VISUAL FOUNDATION · PHYSICS SYSTEM NOT YET ENGAGED</div>
+    <div class="bottom">
+      <button id="external-camera" class="active" type="button">EXTERNAL VIEW</button>
+      <button id="cockpit-camera" type="button">COCKPIT VIEW</button>
+    </div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
