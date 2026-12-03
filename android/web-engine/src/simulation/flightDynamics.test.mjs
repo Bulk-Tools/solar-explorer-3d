@@ -38,7 +38,7 @@ test("fixed-step simulation is deterministic for identical controls",()=>{
  const controls={throttle:.63,translation:{x:.2,y:-.1,z:.3},rotation:{x:.15,y:.08,z:-.12}};
  a.setControls(controls);b.setControls(controls);
  for(let i=0;i<240;i++){a.advance(1/120);b.advance(1/120);}
- assert.deepEqual(a.currentState,b.currentState);assert.equal(a.currentState.simulationTimeS,2);
+ assert.deepEqual(a.currentState,b.currentState);assert.ok(Math.abs(a.currentState.simulationTimeS-2)<1e-12);
 });
 test("different render frame partitions produce identical fixed-step state",()=>{
  const a=new FixedStepFlightSimulation(config),b=new FixedStepFlightSimulation(config);
