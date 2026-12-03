@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { usStandardAtmosphere, aerodynamicDragAcceleration, aerodynamicLiftAcceleration, suttonGravesStagnationHeatFluxWm2, airMeanFreePathM, spaceShuttleEntryCoefficients } from "./earthAtmosphere.ts";
+import { usStandardAtmosphere, aerodynamicDragAcceleration, aerodynamicLiftAcceleration, suttonGravesStagnationHeatFluxWm2, airMeanFreePathM, spaceShuttleEntryCoefficients, geopotentialAltitudeFromGeometricAltitudeM } from "./earthAtmosphere.ts";
 
 test("US Standard Atmosphere 1976 reproduces standard sea-level density",()=>{
  const sea=usStandardAtmosphere(0);
@@ -58,4 +58,23 @@ test("NASA Shuttle entry model blends continuum and free-molecular coefficients 
  const expected=coefficients.axialCoefficient*Math.cos(40*Math.PI/180)+
   coefficients.normalCoefficient*Math.sin(40*Math.PI/180);
  assert.ok(Math.abs(coefficients.dragCoefficient-expected)<1e-12);
+});
+
+
+test("USSA 1976 upper-atmosphere table supports transition and free-molecular entry through 220 km",()=>{
+ const at120=usStandardAtmosphere(geopotentialAltitudeFromGeometricAltitudeM(120_000));
+ assert.ok(at120);
+ assert.ok(Math.abs(at120.meanFreePathM-3.31)<1e-9);
+ assert.ok(Math.abs(at120.temperatureK-359.9)<1);
+ assert.ok(Math.abs(at120.densityKgM3-2.222e-8)<2e-10);
+ const transition=spaceShuttleEntryCoefficients(40,20,at120.meanFreePathM/12.058);
+ assert.ok(transition);
+ assert.equal(transition.regime,"transition");
+ const at220=usStandardAtmosphere(geopotentialAltitudeFromGeometricAltitudeM(220_000));
+ assert.ok(at220);
+ assert.ok(Math.abs(at220.meanFreePathM-420)<1e-9);
+ const freeMolecular=spaceShuttleEntryCoefficients(20,5,at220.meanFreePathM/12.058);
+ assert.ok(freeMolecular);
+ assert.equal(freeMolecular.regime,"free-molecular");
+ assert.equal(usStandardAtmosphere(geopotentialAltitudeFromGeometricAltitudeM(220_001)),null);
 });

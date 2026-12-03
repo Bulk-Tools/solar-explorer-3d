@@ -1,5 +1,5 @@
 import { totalGravitationalAcceleration, type GravityBody } from "./gravity.ts";
-import { airMeanFreePathM, aerodynamicDragAcceleration, aerodynamicLiftAcceleration, SHUTTLE_MEAN_AERODYNAMIC_CHORD_M, spaceShuttleEntryCoefficients, suttonGravesStagnationHeatFluxWm2, usStandardAtmosphere } from "./earthAtmosphere.ts";
+import { aerodynamicDragAcceleration, aerodynamicLiftAcceleration, geopotentialAltitudeFromGeometricAltitudeM, SHUTTLE_MEAN_AERODYNAMIC_CHORD_M, spaceShuttleEntryCoefficients, suttonGravesStagnationHeatFluxWm2, usStandardAtmosphere } from "./earthAtmosphere.ts";
 /**
  * Deterministic 6DOF rigid-body flight dynamics. SI units throughout.
  * Body axes: +X starboard, +Y up, -Z forward. Quaternion maps body to inertial.
@@ -169,16 +169,16 @@ export function stepFlight(state:FlightState,input:FlightControls,c:SpacecraftCo
   const radiusM=magnitude(state.positionM);
   if(radiusM>0){
    const geometricAltitudeM=radiusM-aeroConfig.referenceBodyMeanRadiusM;
-   const geopotentialAltitudeM=aeroConfig.referenceBodyMeanRadiusM*geometricAltitudeM/radiusM;
+   const geopotentialAltitudeM=geopotentialAltitudeFromGeometricAltitudeM(geometricAltitudeM);
    const atmosphere=usStandardAtmosphere(geopotentialAltitudeM);
    if(atmosphere){
-    const speedOfSoundMps=Math.sqrt(1.4*287.05287*atmosphere.temperatureK);
-    const mach=airspeed/speedOfSoundMps;
+    const mach=airspeed/atmosphere.speedOfSoundMps;
     const bodyForwardWorld=rotateBodyVectorToWorld(state.orientation,{x:0,y:0,z:-1});
     const cosineAlpha=clamp(dot(bodyForwardWorld,mul(state.velocityMps,1/airspeed)),-1,1);
     const alphaDeg=Math.acos(cosineAlpha)*180/Math.PI;
-    const meanFreePathM=airMeanFreePathM(atmosphere.temperatureK,atmosphere.pressurePa);
+    const meanFreePathM=atmosphere.meanFreePathM;
     const knudsenNumber=meanFreePathM/SHUTTLE_MEAN_AERODYNAMIC_CHORD_M;
+    // NASA-TM-111566 force resolution: Cd=Ca*cos(alpha)+Cn*sin(alpha); Cl=Cn*cos(alpha)-Ca*sin(alpha).
     const coefficients=spaceShuttleEntryCoefficients(alphaDeg,mach,knudsenNumber);
     const dragAcceleration=coefficients
      ?aerodynamicDragAcceleration(state.velocityMps,atmosphere.densityKgM3,
