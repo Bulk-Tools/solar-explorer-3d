@@ -1,12 +1,21 @@
 import * as THREE from "three";
 import { CAMERA_MODES, CameraController, type CameraMode } from "./cameras/cameraController";
-import { createSpacecraft, type SpacecraftId, type SpacecraftVisual } from "./spacecraft/spacecraftFactory";
+import { createSpacecraft, updateSpacecraftDisplays, type SpacecraftId, type SpacecraftVisual } from "./spacecraft/spacecraftFactory";
+import {
+  FixedStepFlightSimulation,
+  SPACECRAFT_CONFIGS,
+  interpolateFlightState,
+  magnitude,
+  type FlightControls,
+  type FlightState,
+  type Vec3
+} from "./simulation/flightDynamics";
+
+const METRES_TO_SCENE_UNITS = 0.135;
 
 function requireElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
-  if (element === null) {
-    throw new Error("Required Solar Explorer element not found: " + selector);
-  }
+  if (element === null) throw new Error("Required Solar Explorer element not found: " + selector);
   return element;
 }
 
@@ -14,15 +23,23 @@ const app = requireElement<HTMLDivElement>("#app");
 const status = requireElement<HTMLDivElement>("#system-status");
 const cameraLabel = requireElement<HTMLSpanElement>("#camera-label");
 const spacecraftLabel = requireElement<HTMLSpanElement>("#spacecraft-label");
-const cameraButtons = Array.from(
-  document.querySelectorAll<HTMLButtonElement>("[data-camera-mode]")
-);
-const spacecraftButtons = Array.from(
-  document.querySelectorAll<HTMLButtonElement>("[data-spacecraft-id]")
-);
+const speedValue = requireElement<HTMLElement>("#speed-value");
+const accelerationValue = requireElement<HTMLElement>("#acceleration-value");
+const positionValue = requireElement<HTMLElement>("#position-value");
+const attitudeValue = requireElement<HTMLElement>("#attitude-value");
+const propellantValue = requireElement<HTMLElement>("#propellant-value");
+const massValue = requireElement<HTMLElement>("#mass-value");
+const thrustValue = requireElement<HTMLElement>("#thrust-value");
+const rcsValue = requireElement<HTMLElement>("#rcs-value");
+const propulsionStatus = requireElement<HTMLElement>("#propulsion-status");
+const throttleInput = requireElement<HTMLInputElement>("#throttle");
+const throttleValue = requireElement<HTMLElement>("#throttle-value");
+const cameraButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-camera-mode]"));
+const spacecraftButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-spacecraft-id]"));
+const controlButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-control-axis]"));
 
-if (cameraButtons.length !== CAMERA_MODES.length || spacecraftButtons.length !== 2) {
-  throw new Error("The spacecraft selector and five camera controls must be present.");
+if (cameraButtons.length !== CAMERA_MODES.length || spacecraftButtons.length !== 2 || controlButtons.length !== 12) {
+  throw new Error("Expected two spacecraft, five camera modes and twelve flight controls.");
 }
 
 let renderer: THREE.WebGLRenderer;
@@ -46,10 +63,7 @@ app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x030712);
-
-const camera = new THREE.PerspectiveCamera(
-  62, window.innerWidth / window.innerHeight, 0.05, 3200
-);
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.05, 3200);
 scene.add(new THREE.HemisphereLight(0x9bcfff, 0x101827, 1.25));
 const keyLight = new THREE.DirectionalLight(0xffffff, 2.3);
 keyLight.position.set(-8, 5, 7);
@@ -63,7 +77,6 @@ function random(): number {
   seed = (seed * 1664525 + 1013904223) >>> 0;
   return seed / 4294967296;
 }
-
 const starPositions = new Float32Array(2600 * 3);
 for (let i = 0; i < 2600; i += 1) {
   const radius = 500 + random() * 1200;
@@ -76,10 +89,9 @@ for (let i = 0; i < 2600; i += 1) {
 }
 const starGeometry = new THREE.BufferGeometry();
 starGeometry.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
-const stars = new THREE.Points(
-  starGeometry,
-  new THREE.PointsMaterial({ color: 0xd8edff, size: 1.35, sizeAttenuation: false })
-);
+const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({
+  color: 0xd8edff, size: 1.35, sizeAttenuation: false
+}));
 scene.add(stars);
 
 const earth = new THREE.Mesh(
@@ -88,13 +100,12 @@ const earth = new THREE.Mesh(
 );
 earth.position.set(-16, -4, -42);
 scene.add(earth);
-const atmosphere = new THREE.Mesh(
+earth.add(new THREE.Mesh(
   new THREE.SphereGeometry(8.18, 48, 32),
   new THREE.MeshBasicMaterial({
     color: 0x398bd2, transparent: true, opacity: 0.12, side: THREE.BackSide
   })
-);
-earth.add(atmosphere);
+));
 
 function disposeObject(root: THREE.Object3D): void {
   const geometries = new Set<THREE.BufferGeometry>();
@@ -102,11 +113,8 @@ function disposeObject(root: THREE.Object3D): void {
   root.traverse((object) => {
     const mesh = object as THREE.Mesh;
     if (mesh.geometry) geometries.add(mesh.geometry);
-    if (Array.isArray(mesh.material)) {
-      mesh.material.forEach((material) => materials.add(material));
-    } else if (mesh.material) {
-      materials.add(mesh.material);
-    }
+    if (Array.isArray(mesh.material)) mesh.material.forEach((material) => materials.add(material));
+    else if (mesh.material) materials.add(mesh.material);
   });
   geometries.forEach((geometry) => geometry.dispose());
   materials.forEach((material) => {
@@ -117,15 +125,21 @@ function disposeObject(root: THREE.Object3D): void {
 }
 
 let activeSpacecraft: SpacecraftVisual = createSpacecraft("deep-space-shuttle");
+let simulation = new FixedStepFlightSimulation(SPACECRAFT_CONFIGS["deep-space-shuttle"]);
+let controls: FlightControls = {
+  throttle: 0,
+  translation: { x: 0, y: 0, z: 0 },
+  rotation: { x: 0, y: 0, z: 0 }
+};
 scene.add(activeSpacecraft.root);
-
 const cameraController = new CameraController(camera, renderer.domElement);
 
 function setCameraMode(mode: CameraMode): void {
   cameraController.setMode(mode);
   activeSpacecraft.root.children.forEach((child) => {
-    const isCockpitInterior = child === activeSpacecraft.cockpitInterior;
-    child.visible = mode === "cockpit" ? isCockpitInterior : !isCockpitInterior;
+    child.visible = mode === "cockpit"
+      ? child === activeSpacecraft.cockpitInterior
+      : child !== activeSpacecraft.cockpitInterior;
   });
   const selected = CAMERA_MODES.find((item) => item.id === mode);
   cameraLabel.textContent = selected ? selected.label : mode.toUpperCase();
@@ -136,11 +150,34 @@ function setCameraMode(mode: CameraMode): void {
   });
 }
 
+function setControls(next: FlightControls): void {
+  controls = next;
+  simulation.setControls(controls);
+}
+function setAxis(group: "translation" | "rotation", component: "x" | "y" | "z", value: number): void {
+  const nextVector: Vec3 = { ...controls[group], [component]: value };
+  setControls({ ...controls, [group]: nextVector });
+}
+function setThrottle(value: number): void {
+  const throttle = THREE.MathUtils.clamp(value, 0, 1);
+  setControls({ ...controls, throttle });
+  throttleInput.value = String(throttle);
+  throttleValue.textContent = String(Math.round(throttle * 100)) + "%";
+}
+
 function selectSpacecraft(id: SpacecraftId): void {
   if (activeSpacecraft.id === id) return;
   scene.remove(activeSpacecraft.root);
   disposeObject(activeSpacecraft.root);
   activeSpacecraft = createSpacecraft(id);
+  simulation = new FixedStepFlightSimulation(SPACECRAFT_CONFIGS[id]);
+  controls = {
+    throttle: 0,
+    translation: { x: 0, y: 0, z: 0 },
+    rotation: { x: 0, y: 0, z: 0 }
+  };
+  throttleInput.value = "0";
+  throttleValue.textContent = "0%";
   scene.add(activeSpacecraft.root);
   spacecraftLabel.textContent = activeSpacecraft.displayName;
   spacecraftButtons.forEach((button) => {
@@ -149,6 +186,7 @@ function selectSpacecraft(id: SpacecraftId): void {
     button.setAttribute("aria-pressed", String(active));
   });
   setCameraMode(cameraController.currentMode);
+  status.textContent = "CRAFT CHANGED · FLIGHT STATE RESET";
 }
 
 cameraButtons.forEach((button) => {
@@ -157,12 +195,72 @@ cameraButtons.forEach((button) => {
     if (mode && CAMERA_MODES.some((item) => item.id === mode)) setCameraMode(mode);
   });
 });
-
 spacecraftButtons.forEach((button) => {
   button.addEventListener("click", () => {
     const id = button.dataset.spacecraftId as SpacecraftId | undefined;
     if (id === "space-shuttle" || id === "deep-space-shuttle") selectSpacecraft(id);
   });
+});
+throttleInput.addEventListener("input", () => setThrottle(Number(throttleInput.value)));
+
+function bindMomentaryControl(button: HTMLButtonElement): void {
+  const axis = button.dataset.controlAxis;
+  const value = Number(button.dataset.controlValue);
+  if (!axis || !Number.isFinite(value)) return;
+  const [group, component] = axis.split("-");
+  if ((group !== "translation" && group !== "rotation") ||
+      (component !== "x" && component !== "y" && component !== "z")) return;
+  const press = (event: PointerEvent): void => {
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    setAxis(group, component, value);
+    button.classList.add("pressed");
+  };
+  const release = (): void => {
+    setAxis(group, component, 0);
+    button.classList.remove("pressed");
+  };
+  button.addEventListener("pointerdown", press);
+  button.addEventListener("pointerup", release);
+  button.addEventListener("pointercancel", release);
+  button.addEventListener("lostpointercapture", release);
+  button.addEventListener("contextmenu", (event) => event.preventDefault());
+}
+controlButtons.forEach(bindMomentaryControl);
+
+const keyboardControls: Readonly<Record<string, {
+  axis: "translation" | "rotation"; component: "x" | "y" | "z"; value: number
+}>> = {
+  KeyA: { axis: "translation", component: "x", value: -1 },
+  KeyD: { axis: "translation", component: "x", value: 1 },
+  KeyF: { axis: "translation", component: "y", value: -1 },
+  KeyR: { axis: "translation", component: "y", value: 1 },
+  KeyS: { axis: "translation", component: "z", value: 1 },
+  KeyW: { axis: "translation", component: "z", value: -1 },
+  ArrowDown: { axis: "rotation", component: "x", value: 1 },
+  ArrowUp: { axis: "rotation", component: "x", value: -1 },
+  ArrowRight: { axis: "rotation", component: "y", value: -1 },
+  ArrowLeft: { axis: "rotation", component: "y", value: 1 },
+  KeyE: { axis: "rotation", component: "z", value: 1 },
+  KeyQ: { axis: "rotation", component: "z", value: -1 }
+};
+window.addEventListener("keydown", (event) => {
+  const control = keyboardControls[event.code];
+  if (!control || event.repeat) return;
+  event.preventDefault();
+  setAxis(control.axis, control.component, control.value);
+});
+window.addEventListener("keyup", (event) => {
+  const control = keyboardControls[event.code];
+  if (control) setAxis(control.axis, control.component, 0);
+});
+window.addEventListener("blur", () => {
+  controls = {
+    throttle: controls.throttle,
+    translation: { x: 0, y: 0, z: 0 },
+    rotation: { x: 0, y: 0, z: 0 }
+  };
+  simulation.setControls(controls);
 });
 
 spacecraftLabel.textContent = activeSpacecraft.displayName;
@@ -173,15 +271,82 @@ spacecraftButtons.forEach((button) => {
 });
 setCameraMode("chase");
 
-status.textContent = "SPACECRAFT VISUAL SYSTEMS ONLINE";
-const clock = new THREE.Clock();
+function format(value: number, digits = 2): string {
+  return Number.isFinite(value) ? value.toFixed(digits) : "—";
+}
+function applyFlightState(state: FlightState): void {
+  activeSpacecraft.root.position.set(
+    state.positionM.x * METRES_TO_SCENE_UNITS,
+    state.positionM.y * METRES_TO_SCENE_UNITS,
+    state.positionM.z * METRES_TO_SCENE_UNITS
+  );
+  activeSpacecraft.root.quaternion.set(
+    state.orientation.x, state.orientation.y, state.orientation.z, state.orientation.w
+  );
+}
+function renderTelemetry(state: FlightState): void {
+  const speed = magnitude(state.velocityMps);
+  const acceleration = magnitude(state.accelerationMps2);
+  const euler = new THREE.Euler().setFromQuaternion(
+    new THREE.Quaternion(
+      state.orientation.x, state.orientation.y, state.orientation.z, state.orientation.w
+    ), "YXZ"
+  );
+  const degrees = 180 / Math.PI;
+  speedValue.textContent = format(speed, 2) + " m/s";
+  accelerationValue.textContent = format(acceleration, 3) + " m/s²";
+  positionValue.textContent = format(state.positionM.x, 1) + ", " +
+    format(state.positionM.y, 1) + ", " + format(state.positionM.z, 1) + " m";
+  attitudeValue.textContent = format(euler.x * degrees, 1) + "° / " +
+    format(euler.y * degrees, 1) + "° / " + format(euler.z * degrees, 1) + "°";
+  propellantValue.textContent = format(state.propellantKg, 1) + " kg";
+  massValue.textContent = format(state.massKg, 1) + " kg";
+  thrustValue.textContent = format(state.mainThrustN / 1000, 2) + " kN";
+  rcsValue.textContent = format(state.rcsForceN, 1) + " N";
+  propulsionStatus.textContent = state.mainThrustN > 0 ? "MAIN ENGINE FIRING" :
+    state.rcsForceN > 0 || magnitude(state.controlTorqueNm) > 0 ? "RCS FIRING" :
+    state.propellantKg <= 0 ? "PROPELLANT DEPLETED" : "STANDBY";
 
+  updateSpacecraftDisplays(activeSpacecraft, [
+    { title: "FLIGHT / VELOCITY", lines: [
+      "SPEED " + format(speed, 2) + " m/s",
+      "ACCEL " + format(acceleration, 3) + " m/s2",
+      "SIM TIME " + format(state.simulationTimeS, 2) + " s"
+    ]},
+    { title: "ATTITUDE / MASS", lines: [
+      "ROLL " + format(euler.z * degrees, 1) + " deg",
+      "PITCH " + format(euler.x * degrees, 1) + " deg",
+      "YAW " + format(euler.y * degrees, 1) + " deg",
+      "MASS " + format(state.massKg, 1) + " kg"
+    ]},
+    { title: "PROPULSION", lines: [
+      "MAIN " + format(state.mainThrustN / 1000, 2) + " kN",
+      "RCS " + format(state.rcsForceN, 1) + " N",
+      "FUEL " + format(state.propellantKg, 1) + " kg",
+      propulsionStatus.textContent
+    ]}
+  ]);
+}
+
+status.textContent = "6DOF FLIGHT COMPUTER ONLINE · GRAVITY MODEL PENDING";
+const clock = new THREE.Clock();
+let telemetryAccumulatorS = 0;
 function animate(): void {
   requestAnimationFrame(animate);
-  const delta = Math.min(clock.getDelta(), 0.05);
-  earth.rotation.y += delta * 0.035;
-  stars.rotation.y += delta * 0.00035;
+  const frameDeltaS = Math.min(clock.getDelta(), 0.25);
+  simulation.advance(frameDeltaS);
+  const displayState = interpolateFlightState(
+    simulation.previousState, simulation.currentState, simulation.interpolationAlpha
+  );
+  applyFlightState(displayState);
+  earth.rotation.y += frameDeltaS * 0.035;
+  stars.rotation.y += frameDeltaS * 0.00035;
   cameraController.update(activeSpacecraft.root);
+  telemetryAccumulatorS += frameDeltaS;
+  if (telemetryAccumulatorS >= 0.1) {
+    telemetryAccumulatorS = 0;
+    renderTelemetry(simulation.currentState);
+  }
   renderer.render(scene, camera);
 }
 animate();
@@ -192,7 +357,6 @@ window.addEventListener("resize", () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 });
-
 window.addEventListener("error", (event) => {
   status.textContent = "RENDERING ERROR · CHECK DIAGNOSTICS";
   console.error("Solar Explorer runtime error:", event.message);
