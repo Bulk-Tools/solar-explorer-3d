@@ -3,66 +3,74 @@
 ## Milestone status
 
 - Milestone 1 — Android foundation, local Three.js delivery and repeatable CI: complete, reviewed and merged.
-- Milestone 2 — Spacecraft visual systems, cockpit and camera suite: implementation in progress.
-- Current branch: \`feature/milestone-2-cockpit\`.
-- Main branch baseline: merge commit \`6aa8d677dc62700077a18598840fe8607c81a982\`.
+- Milestone 2 — Spacecraft visual systems, cockpit and camera suite: complete, reviewed and merged.
+- Milestone 3 — Deterministic 6DOF flight dynamics and propulsion: implementation in progress.
+- Current branch: \`feature/milestone-3-flight\`.
+- Main branch baseline: \`db91448476061f79166d482cd31cf7576d0e1729\`.
 
 ## Repository baseline
 
-- Repository: Bulk-Tools/solar-explorer-3d
-- Application ID: \`com.solar.explorer3d\`
-- Initial version: versionCode 1, versionName 0.1.0
-- Release signing identity and repository secret names are preserved.
-- Web dependency lockfile: \`android/web-engine/package-lock.json\` is committed.
+- Repository: Bulk-Tools/solar-explorer-3d.
+- Application ID: \`com.solar.explorer3d\`.
+- Initial version: versionCode 1, versionName 0.1.0.
+- Release signing identity and secret names are preserved.
+- Web dependency lockfile is committed.
 
-## Milestone 1 implementation and verification
+## Milestone 1 verification
 
-- Android Gradle project and wrapper bootstrap.
-- Kotlin MainActivity with local-only WebViewAssetLoader.
-- Locally bundled TypeScript / Three.js scene.
-- SQLite metadata schema foundation.
-- SI-unit Vector3 and point-mass Newtonian gravity.
-- Unit and Android launch smoke tests.
-- CI run \`47061768461\`: Android build, unit tests, emulator instrumentation tests and artifact upload passed.
+- Android foundation, local-only WebView, Three.js bundle, SQLite schema foundation and Kotlin physics primitives.
+- CI run \`47061768461\` passed build, unit tests, emulator tests and artifact upload.
 - Muse approved commit \`825a10e23173b0e336d155cafdc285e09ee43264\`.
-- PR #1 merged to main; merge commit \`6aa8d677dc62700077a18598840fe8607c81a982\`.
+- PR #1 merged; merge commit \`6aa8d677dc62700077a18598840fe8607c81a982\`.
 
-## Milestone 2 scope
+## Milestone 2 verification
 
-- Separate historical Space Shuttle-inspired and fictional Deep Space Shuttle visual configurations.
-- Procedural fuselage, nose, wings, tail, cockpit glazing, payload bay details,
-  engines, OMS pods, landing gear and thermal tile detailing.
-- Deep-space-only visual additions: external tanks, radiators, solar arrays,
-  shielding and communications hardware.
-- Cockpit interior with instrument panels that clearly mark simulation telemetry inactive.
-- Five camera modes: cockpit, third-person chase, spacecraft inspection,
-  free exploration and surface view.
-- Pointer/touch drag and wheel zoom for orbit-capable camera modes.
-- Camera switching remains independent of authoritative physics state.
+- Separate Space Shuttle-inspired and fictional Deep Space Shuttle visual configurations.
+- Cockpit interior, instrument panels and five camera modes.
+- Instrumentation test verifies WebGL canvas, both spacecraft selectors and all five camera modes.
+- CI run \`47064520860\` passed build, unit tests, emulator tests and artifact upload.
+- Muse approved Milestone 2.
+- PR #2 merged; merge commit \`db91448476061f79166d482cd31cf7576d0e1729\`.
 
-## Files changed for Milestone 2
+## Milestone 3 scope
 
+- Deterministic 6DOF rigid-body state in SI units.
+- Quaternion attitude integration and body-frame angular velocity.
+- Main propulsion, three-axis RCS translation and three-axis attitude control.
+- Configurable dry mass, propellant, thrust, specific impulse and diagonal inertia.
+- Propellant consumption and variable spacecraft mass.
+- Fixed 120 Hz simulation independent from rendering.
+- Cockpit/HUD telemetry sourced from simulation state only.
+- Touch and keyboard controls for six-axis operation.
+
+## Files changed for Milestone 3
+
+- \`android/web-engine/src/simulation/flightDynamics.ts\`
+- \`android/web-engine/src/simulation/flightDynamics.test.mjs\`
 - \`android/web-engine/src/main.ts\`
-- \`android/web-engine/index.html\`
 - \`android/web-engine/src/spacecraft/spacecraftFactory.ts\`
-- \`android/web-engine/src/cameras/cameraController.ts\`
+- \`android/web-engine/index.html\`
+- \`android/web-engine/package.json\`
+- \`.github/workflows/android-ci.yml\`
 - \`docs/ARCHITECTURE.md\`
+- \`docs/PHYSICS_SPECIFICATION.md\`
 - \`docs/DEVELOPMENT_LEDGER.md\`
 - \`docs/CHANGELOG.md\`
+- \`docs/TESTING.md\`
 
 ## Verification
 
+- Deterministic Node.js flight physics tests: pending CI.
 - TypeScript strict compilation and Vite bundle: pending CI.
-- Android debug build and unit tests: pending CI.
-- Android emulator instrumentation tests include a WebView assertion for the rendered canvas, both spacecraft selectors and all five camera modes: pending CI.
-- Physical Samsung Galaxy A16 visual/performance validation: pending.
+- Android debug build and Kotlin unit tests: pending CI.
+- Android emulator instrumentation tests: pending CI.
+- Physical Samsung Galaxy A16 control/performance validation: pending.
 - No APK delivered.
 
 ## Known limitations and next tasks
 
-- Procedural spacecraft are visual approximations, not CAD models.
-- Camera mode switching hides the external mesh while cockpit geometry is shown, so the cockpit view is not occluded by the exterior hull.
-- The surface camera is a view mode, not a landing or terrain system.
-- Cockpit displays do not yet receive simulation telemetry; no values are invented.
-- Flight dynamics, propulsion and authoritative spacecraft state belong to Milestone 3.
-- Run CI, inspect the build and test results, fix any defects, then stop for Muse review.
+- Gravity and orbital mechanics are Milestone 4.
+- Historical OMS/RCS values are simulator estimates; Deep Space Shuttle parameters are fictional.
+- No atmosphere, collision, thermal, radiation or landing model is active.
+- Altitude, engine temperature and radiation dose are displayed as not modelled.
+- Inspect CI, fix every failure, then stop for Muse review.
