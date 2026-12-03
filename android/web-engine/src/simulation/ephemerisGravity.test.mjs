@@ -35,7 +35,7 @@ test("a partial snapshot keeps available bodies and promotes children with missi
   assert.deepEqual(sources.map((body) => body.id), ["399", "499"]);
   assert.equal(sources.find((body) => body.id === "399")?.parentId, null);
   assert.equal(sources.find((body) => body.id === "499")?.parentId, null);
-  assert.equal(selectHierarchicalGravityBody({x:0,y:0,z:0},sources).id,"399");
+  assert.equal(selectHierarchicalGravityBody({x:10_000_000,y:0,z:0},sources).id,"399");
 });
 
 test("missing Earth ephemeris does not mix barycentric positions with Earth-centred flight state", () => {

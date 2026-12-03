@@ -77,19 +77,19 @@ object AstronomyStarterEphemerisSeed {
             "Horizons reports n.a. for all state-vector uncertainties; unavailable, not zero.",
             doubleArrayOf(2.069269460321208E8, -1.219184698380205E6, -6.139494632257340E6),
             doubleArrayOf(1.304308855632342, 2.390650106001589E1, 1.093024811104263E1))
-        seed("599", "599", "Jupiter", "2026-12-03T14:40:39Z", "Horizons API 1.2; JUP365 / DE441",
+        seed("599", "599", "Jupiter", "2026-12-03T14:40:39Z", "Horizons API 1.2; jup365_merged / DE441",
             "Horizons reports n.a. for all state-vector uncertainties; unavailable, not zero.",
             doubleArrayOf(5.978410555886381E8, 4.085507105274620E8, 1.605595400908382E8),
             doubleArrayOf(-7.892632213479861, 1.017832784645481E1, 4.555093249823005))
-        seed("699", "699", "Saturn", "2026-12-03T14:40:39Z", "Horizons API 1.2; SAT441 / DE441",
+        seed("699", "699", "Saturn", "2026-12-03T14:40:39Z", "Horizons API 1.2; sat441l / DE441",
             "Horizons reports n.a. for all state-vector uncertainties; unavailable, not zero.",
             doubleArrayOf(9.576382282218235E8, 9.230559404866159E8, 3.400401950388680E8),
             doubleArrayOf(-7.419580377753652, 6.100362345294953, 2.838296335371917))
-        seed("799", "799", "Uranus", "2026-12-03T14:40:42Z", "Horizons API 1.2; URA184 / DE441",
+        seed("799", "799", "Uranus", "2026-12-03T14:40:42Z", "Horizons API 1.2; ura184_merged / DE441",
             "Horizons reports n.a. for all state-vector uncertainties; unavailable, not zero.",
             doubleArrayOf(2.157706372184191E9, -1.871490738611255E9, -8.501845166927651E8),
             doubleArrayOf(4.646952926205451, 4.250704435276883, 1.796018142775051))
-        seed("899", "899", "Neptune", "2026-12-03T14:40:42Z", "Horizons API 1.2; NEP098 / DE441",
+        seed("899", "899", "Neptune", "2026-12-03T14:40:42Z", "Horizons API 1.2; nep098_merged / DE441",
             "Horizons reports n.a. for all state-vector uncertainties; unavailable, not zero.",
             doubleArrayOf(2.513785504071903E9, -3.438294432976715E9, -1.469897627011342E9),
             doubleArrayOf(4.475108237730198, 2.876431367534273, 1.065360628155115))
