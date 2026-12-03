@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.os.Bundle
 import android.util.Log
 import android.view.View
+import android.widget.FrameLayout
 import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -31,6 +32,9 @@ class MainActivity : ComponentActivity() {
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
 
+        val safeAreaRoot = FrameLayout(this).apply {
+            setBackgroundColor(android.graphics.Color.rgb(3, 7, 18))
+        }
         webView = WebView(this).apply {
             tag = WEB_VIEW_TAG
             setBackgroundColor(android.graphics.Color.rgb(3, 7, 18))
@@ -88,21 +92,36 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        ViewCompat.setOnApplyWindowInsetsListener(webView) { view, windowInsets ->
+        safeAreaRoot.addView(
+            webView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        ViewCompat.setOnApplyWindowInsetsListener(safeAreaRoot) { _, windowInsets ->
             val safeInsets = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            view.setPadding(
-                safeInsets.left,
-                safeInsets.top,
-                safeInsets.right,
-                safeInsets.bottom
-            )
+            val params = webView.layoutParams as FrameLayout.LayoutParams
+            if (params.leftMargin != safeInsets.left ||
+                params.topMargin != safeInsets.top ||
+                params.rightMargin != safeInsets.right ||
+                params.bottomMargin != safeInsets.bottom
+            ) {
+                params.setMargins(
+                    safeInsets.left,
+                    safeInsets.top,
+                    safeInsets.right,
+                    safeInsets.bottom
+                )
+                webView.layoutParams = params
+            }
             windowInsets
         }
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
-        setContentView(webView)
-        ViewCompat.requestApplyInsets(webView)
+        setContentView(safeAreaRoot)
+        ViewCompat.requestApplyInsets(safeAreaRoot)
         webView.loadUrl(APP_ENTRY_URL)
     }
 
