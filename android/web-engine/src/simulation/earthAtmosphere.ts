@@ -52,7 +52,7 @@ export function aerodynamicLiftAcceleration(
   liftUp:{readonly x:number;readonly y:number;readonly z:number},
   densityKgM3:number,liftCoefficient:number,referenceAreaM2:number,massKg:number
 ):{readonly x:number;readonly y:number;readonly z:number}{
-  if(densityKgM3<0||liftCoefficient<0||referenceAreaM2<0||!(massKg>0))
+  if(densityKgM3<0||!Number.isFinite(liftCoefficient)||referenceAreaM2<0||!(massKg>0))
     throw new RangeError("Atmospheric lift parameters are invalid.");
   const speed=Math.hypot(velocityRelativeToAirMps.x,velocityRelativeToAirMps.y,velocityRelativeToAirMps.z);
   if(speed===0||densityKgM3===0||liftCoefficient===0||referenceAreaM2===0)return{x:0,y:0,z:0};
@@ -114,4 +114,55 @@ export function spaceShuttleEntryDragCoefficient(angleOfAttackDeg:number):number
   if(axial===null||normal===null)return null;
   const alphaRad=angleOfAttackDeg*Math.PI/180;
   return axial*Math.cos(alphaRad)+normal*Math.sin(alphaRad);
+}
+
+/** Mean free path from Sutherland viscosity and the kinetic-theory relation. */
+export function airMeanFreePathM(temperatureK:number,pressurePa:number):number {
+  if(!Number.isFinite(temperatureK)||temperatureK<=0||!Number.isFinite(pressurePa)||pressurePa<=0)
+    throw new RangeError("Mean-free-path inputs must be finite and positive.");
+  const viscosityPaS=1.716e-5*Math.pow(temperatureK/273.15,1.5)*(273.15+110.4)/(temperatureK+110.4);
+  return viscosityPaS/pressurePa*Math.sqrt(Math.PI*R_AIR*temperatureK/2);
+}
+
+export interface ShuttleEntryCoefficients {
+  readonly axialCoefficient:number;
+  readonly normalCoefficient:number;
+  readonly dragCoefficient:number;
+  readonly liftCoefficient:number;
+  readonly regime:"continuum"|"transition"|"free-molecular";
+}
+
+/**
+ * NASA-TM-111566 three-regime Orbiter coefficient model. The continuum fits
+ * require Mach 15–30 and alpha 35–45 deg; free-molecular fits require alpha
+ * 0–60 deg. Transition blending uses the report's Knudsen-number functions.
+ * Returns null whenever the required source fit is outside its stated domain.
+ */
+export function spaceShuttleEntryCoefficients(
+  angleOfAttackDeg:number,mach:number,knudsenNumber:number
+):ShuttleEntryCoefficients|null {
+  if(!Number.isFinite(angleOfAttackDeg)||angleOfAttackDeg<0||angleOfAttackDeg>60||
+     !Number.isFinite(mach)||mach<0||!Number.isFinite(knudsenNumber)||knudsenNumber<=0)return null;
+  const alpha=angleOfAttackDeg,logKn=Math.log10(knudsenNumber);
+  const freeNormal=-7.16528e-6*alpha**3+9.66197e-4*alpha**2+9.18422e-3*alpha+1.58739e-3;
+  const freeAxial=-1.17117e-5*alpha**3+5.92205e-4*alpha**2+0.0164864*alpha+0.751105;
+  const normalBlend=logKn<1.3849
+    ?Math.sqrt(Math.exp(-0.29981*Math.pow(1.3849-logKn,1.7128))):1;
+  const axialBlend=logKn<1.2042
+    ?Math.exp(-0.2262*Math.pow(1.2042-logKn,1.8410)):1;
+  let normal=freeNormal,axial=freeAxial;
+  if(normalBlend<1||axialBlend<1){
+    if(alpha<35||alpha>45||mach<15||mach>30)return null;
+    const continuumNormal=-9.25704e-5*alpha**2+5.23808e-2*alpha-0.839782;
+    const continuumAxial=5.86689e-7*alpha**3-6.72027e-5*alpha**2+3.32044e-3*alpha-0.0086314;
+    normal=continuumNormal+(freeNormal-continuumNormal)*normalBlend;
+    axial=continuumAxial+(freeAxial-continuumAxial)*axialBlend;
+  }
+  const radians=alpha*Math.PI/180;
+  const drag=axial*Math.cos(radians)+normal*Math.sin(radians);
+  const lift=normal*Math.cos(radians)-axial*Math.sin(radians);
+  if(!Number.isFinite(drag)||!Number.isFinite(lift)||drag<0)return null;
+  const regime=normalBlend>=0.99&&axialBlend>=0.99?"free-molecular":
+    normalBlend<=0.01&&axialBlend<=0.01?"continuum":"transition";
+  return{axialCoefficient:axial,normalCoefficient:normal,dragCoefficient:drag,liftCoefficient:lift,regime};
 }

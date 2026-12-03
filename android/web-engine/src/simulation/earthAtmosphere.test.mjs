@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { usStandardAtmosphere, aerodynamicDragAcceleration, aerodynamicLiftAcceleration, suttonGravesStagnationHeatFluxWm2 } from "./earthAtmosphere.ts";
+import { usStandardAtmosphere, aerodynamicDragAcceleration, aerodynamicLiftAcceleration, suttonGravesStagnationHeatFluxWm2, airMeanFreePathM, spaceShuttleEntryCoefficients } from "./earthAtmosphere.ts";
 
 test("US Standard Atmosphere 1976 reproduces standard sea-level density",()=>{
  const sea=usStandardAtmosphere(0);
@@ -30,4 +30,32 @@ test("Sutton-Graves heating correlation is zero at zero speed and rises with spe
  const slow=suttonGravesStagnationHeatFluxWm2(1.0,1000,0.5);
  const fast=suttonGravesStagnationHeatFluxWm2(1.0,2000,0.5);
  assert.ok(fast>slow*7.9);
+});
+
+
+test("mean free path and Knudsen number inputs remain finite in the standard atmosphere",()=>{
+ const sea=usStandardAtmosphere(0);
+ assert.ok(sea);
+ const lambda=airMeanFreePathM(sea.temperatureK,sea.pressurePa);
+ assert.ok(lambda>5e-8&&lambda<8e-8);
+});
+
+test("NASA Shuttle entry model supports free-molecular angles outside the continuum fit envelope",()=>{
+ const coefficients=spaceShuttleEntryCoefficients(20,5,100);
+ assert.ok(coefficients);
+ assert.equal(coefficients.regime,"free-molecular");
+ assert.ok(coefficients.dragCoefficient>0);
+ assert.equal(spaceShuttleEntryCoefficients(20,20,0.1),null,
+  "continuum contribution cannot be extrapolated outside 35–45 deg AoA");
+});
+
+test("NASA Shuttle entry model blends continuum and free-molecular coefficients in transition flow",()=>{
+ const coefficients=spaceShuttleEntryCoefficients(40,20,0.1);
+ assert.ok(coefficients);
+ assert.equal(coefficients.regime,"transition");
+ assert.ok(coefficients.dragCoefficient>0);
+ assert.ok(coefficients.liftCoefficient>0);
+ const expected=coefficients.axialCoefficient*Math.cos(40*Math.PI/180)+
+  coefficients.normalCoefficient*Math.sin(40*Math.PI/180);
+ assert.ok(Math.abs(coefficients.dragCoefficient-expected)<1e-12);
 });
