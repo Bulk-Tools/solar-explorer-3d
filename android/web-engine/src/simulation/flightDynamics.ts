@@ -172,10 +172,11 @@ export function interpolateFlightState(a:FlightState,b:FlightState,alphaInput:nu
 export class FixedStepFlightSimulation{
  private accumulator=0;
  private controls:FlightControls=NEUTRAL_CONTROLS;
+ readonly config:SpacecraftConfig;
  private previous:FlightState;
  private current:FlightState;
- constructor(readonly config:SpacecraftConfig,initialState:FlightState=createInitialFlightState(config)){
-  validateConfig(config);this.previous=initialState;this.current=initialState;
+ constructor(config:SpacecraftConfig,initialState:FlightState=createInitialFlightState(config)){
+  validateConfig(config);this.config=config;this.previous=initialState;this.current=initialState;
  }
  get previousState():FlightState{return this.previous;}
  get currentState():FlightState{return this.current;}
