@@ -47,7 +47,7 @@ export const IDENTITY_QUATERNION:Quaternion=Object.freeze({w:1,x:0,y:0,z:0});
 export const SPACECRAFT_CONFIGS:Readonly<Record<SpacecraftConfig["id"],SpacecraftConfig>>=Object.freeze({
  "space-shuttle":Object.freeze({
   id:"space-shuttle",displayName:"SPACE SHUTTLE ORBITER",propulsionName:"OMS / RCS",
-  dryMassKg:68000,propellantCapacityKg:4800,engineMaxThrustN:53400,
+  dryMassKg:78000,propellantCapacityKg:4800,engineMaxThrustN:53400,
   engineSpecificImpulseS:316,rcsMaxForceN:2000,rcsSpecificImpulseS:220,
   rcsMaxTorqueNm:18000,rcsLeverArmM:8,
   inertia:Object.freeze({xKgM2:3.4e6,yKgM2:4.5e6,zKgM2:1.1e6}),

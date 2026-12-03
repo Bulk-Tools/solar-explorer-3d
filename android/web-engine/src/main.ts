@@ -124,7 +124,59 @@ function disposeObject(root: THREE.Object3D): void {
   });
 }
 
+interface MainExhaustVisual {
+  readonly group: THREE.Group;
+  readonly outerMaterial: THREE.MeshBasicMaterial;
+  readonly innerMaterial: THREE.MeshBasicMaterial;
+  readonly glowMaterial: THREE.MeshBasicMaterial;
+}
+
+function createMainEngineExhaust(parent: THREE.Group): MainExhaustVisual[] {
+  const visuals: MainExhaustVisual[] = [];
+  for (const side of [-1, 1]) {
+    const group = new THREE.Group();
+    group.position.set(side * 0.28, -0.08, 2.12);
+    const outerMaterial = new THREE.MeshBasicMaterial({
+      color: 0xff6a22, transparent: true, opacity: 0.72,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    });
+    const innerMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffe7a0, transparent: true, opacity: 0.92,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    });
+    const glowMaterial = new THREE.MeshBasicMaterial({
+      color: 0xff8a32, transparent: true, opacity: 0.42,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const outer = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.8, 18), outerMaterial);
+    outer.rotation.x = -Math.PI / 2;
+    outer.position.z = 0.9;
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.115, 1.25, 16), innerMaterial);
+    inner.rotation.x = -Math.PI / 2;
+    inner.position.z = 0.625;
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), glowMaterial);
+    glow.position.z = 0.04;
+    group.add(outer, inner, glow);
+    group.visible = false;
+    parent.add(group);
+    visuals.push({ group, outerMaterial, innerMaterial, glowMaterial });
+  }
+  return visuals;
+}
+
+function updateMainEngineExhaust(visuals: readonly MainExhaustVisual[], thrustN: number, maxThrustN: number): void {
+  const throttle = maxThrustN > 0 ? THREE.MathUtils.clamp(thrustN / maxThrustN, 0, 1) : 0;
+  for (const visual of visuals) {
+    visual.group.visible = thrustN > 0;
+    visual.group.scale.z = 0.16 + 0.84 * throttle;
+    visual.outerMaterial.opacity = 0.38 + 0.34 * throttle;
+    visual.innerMaterial.opacity = 0.55 + 0.4 * throttle;
+    visual.glowMaterial.opacity = 0.12 + 0.42 * throttle;
+  }
+}
+
 let activeSpacecraft: SpacecraftVisual = createSpacecraft("deep-space-shuttle");
+let mainEngineExhaust = createMainEngineExhaust(activeSpacecraft.root);
 let simulation = new FixedStepFlightSimulation(SPACECRAFT_CONFIGS["deep-space-shuttle"]);
 let controls: FlightControls = {
   throttle: 0,
@@ -170,6 +222,7 @@ function selectSpacecraft(id: SpacecraftId): void {
   scene.remove(activeSpacecraft.root);
   disposeObject(activeSpacecraft.root);
   activeSpacecraft = createSpacecraft(id);
+  mainEngineExhaust = createMainEngineExhaust(activeSpacecraft.root);
   simulation = new FixedStepFlightSimulation(SPACECRAFT_CONFIGS[id]);
   controls = {
     throttle: 0,
@@ -255,12 +308,12 @@ window.addEventListener("keyup", (event) => {
   if (control) setAxis(control.axis, control.component, 0);
 });
 window.addEventListener("blur", () => {
-  controls = {
-    throttle: controls.throttle,
+  setThrottle(0);
+  setControls({
+    ...controls,
     translation: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 }
-  };
-  simulation.setControls(controls);
+  });
 });
 
 spacecraftLabel.textContent = activeSpacecraft.displayName;
@@ -283,6 +336,9 @@ function applyFlightState(state: FlightState): void {
   activeSpacecraft.root.quaternion.set(
     state.orientation.x, state.orientation.y, state.orientation.z, state.orientation.w
   );
+  updateMainEngineExhaust(
+    mainEngineExhaust, state.mainThrustN, simulation.config.engineMaxThrustN
+  );
 }
 function renderTelemetry(state: FlightState): void {
   const speed = magnitude(state.velocityMps);
@@ -297,8 +353,8 @@ function renderTelemetry(state: FlightState): void {
   accelerationValue.textContent = format(acceleration, 3) + " m/s²";
   positionValue.textContent = format(state.positionM.x, 1) + ", " +
     format(state.positionM.y, 1) + ", " + format(state.positionM.z, 1) + " m";
-  attitudeValue.textContent = format(euler.x * degrees, 1) + "° / " +
-    format(euler.y * degrees, 1) + "° / " + format(euler.z * degrees, 1) + "°";
+  attitudeValue.textContent = format(euler.z * degrees, 1) + "° / " +
+    format(euler.x * degrees, 1) + "° / " + format(euler.y * degrees, 1) + "°";
   propellantValue.textContent = format(state.propellantKg, 1) + " kg";
   massValue.textContent = format(state.massKg, 1) + " kg";
   thrustValue.textContent = format(state.mainThrustN / 1000, 2) + " kN";

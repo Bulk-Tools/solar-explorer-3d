@@ -51,3 +51,9 @@ test("invalid timestep and zero quaternion are rejected",()=>{
  assert.throws(()=>stepFlight(createInitialFlightState(config),neutral,config,0));
  assert.throws(()=>quaternionNormalize({w:0,x:0,y:0,z:0}));
 });
+
+test("historical orbiter dry mass uses the 78000 kg empty-mass estimate",()=>{
+ const orbiter=SPACECRAFT_CONFIGS["space-shuttle"];
+ assert.equal(orbiter.dryMassKg,78000);
+ assert.equal(orbiter.parameterStatus,"SIMULATOR ESTIMATES · NOT FLIGHT-CERTIFIED");
+});

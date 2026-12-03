@@ -4,7 +4,7 @@
 
 - Milestone 1 — Android foundation, local Three.js delivery and repeatable CI: complete, reviewed and merged.
 - Milestone 2 — Spacecraft visual systems, cockpit and camera suite: complete, reviewed and merged.
-- Milestone 3 — Deterministic 6DOF flight dynamics and propulsion: implementation in progress.
+- Milestone 3 — Deterministic 6DOF flight dynamics and propulsion: implementation pushed; awaiting CI and Muse review.
 - Current branch: \`feature/milestone-3-flight\`.
 - Main branch baseline: \`db91448476061f79166d482cd31cf7576d0e1729\`.
 
@@ -74,3 +74,12 @@
 - No atmosphere, collision, thermal, radiation or landing model is active.
 - Altitude, engine temperature and radiation dose are displayed as not modelled.
 - Inspect CI, fix every failure, then stop for Muse review.
+
+## Milestone 3 follow-up corrections
+
+- Corrected HUD attitude display order to roll / pitch / yaw (Euler Z / X / Y), matching the cockpit instruments.
+- Added two additive-blended main-engine flame and glow visuals at the modeled engine bells. Exhaust visibility, length and intensity are driven only by simulated main-engine thrust; zero thrust hides the exhaust.
+- Window blur now resets throttle, translation and rotation; the slider and percentage label are synchronized to zero.
+- Updated historical Space Shuttle Orbiter dry mass to 78,000 kg and retained the simulator-estimate / not-flight-certified label.
+- Added a regression test for the Orbiter dry mass and parameter-status label.
+- Follow-up CI and Muse review: pending.
