@@ -15,9 +15,9 @@ import {
   type FlightState,
   type Vec3
 } from "./simulation/flightDynamics";
-import { EARTH_GRAVITY_BODY, type GravityBody } from "./simulation/gravity.ts";
+import { gravitySourcesFromEphemeris } from "./simulation/ephemerisGravity.ts";
 import { evaluateAtmosphericFlightSafety, evaluateOrbitalSafety } from "./simulation/flightSafety.ts";
-import { ASTRONOMICAL_UNIT_M, EARTH_MEAN_RADIUS_M, EARTH_EQUATORIAL_RADIUS_M, EARTH_GM_M3_S2, MOON_GM_M3_S2, SUN_GM_M3_S2, circularOrbitVelocityMps, elementsFromState } from "./simulation/orbitalMechanics.ts";
+import { EARTH_MEAN_RADIUS_M, EARTH_EQUATORIAL_RADIUS_M, EARTH_GM_M3_S2, circularOrbitVelocityMps, elementsFromState } from "./simulation/orbitalMechanics.ts";
 
 // Load the bundled ICRF/TDB contract defensively. A missing or invalid optional
 // astronomy payload must not prevent the core Earth-orbit simulator from starting.
@@ -37,39 +37,7 @@ function initialEarthOrbitState(config: (typeof SPACECRAFT_CONFIGS)[keyof typeof
     { x: INITIAL_ORBIT_RADIUS_M, y: 0, z: 0 },
     { x: 0, y: circularOrbitVelocityMps(EARTH_GM_M3_S2, INITIAL_ORBIT_RADIUS_M), z: 0 });
 }
-function relativeVector(a: Vec3, b: Vec3): Vec3 {
-  return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
-}
-function gravitySourcesFromEphemeris(snapshot: AstronomyEphemerisSnapshot | null): readonly GravityBody[] {
-  if (!snapshot) return [EARTH_GRAVITY_BODY];
-  const earth = snapshot.bodies.find((candidate) => candidate.targetId === "399");
-  // Flight-state coordinates are Earth-centred. Without Earth ephemeris, mixing
-  // SSB coordinates with the flight state would be invalid; retain safe Earth gravity.
-  if (!earth) return [EARTH_GRAVITY_BODY];
-  const earthOrigin = { x: earth.xM, y: earth.yM, z: earth.zM };
-  const earthVelocity = { x: earth.vxMps, y: earth.vyMps, z: earth.vzMps };
-  const sources: GravityBody[] = [];
-  for (const candidate of snapshot.bodies) {
-    const gm = candidate.gravitationalParameterM3PerS2;
-    if (gm === undefined || !(gm > 0)) continue;
-    const isEarth = candidate.targetId === "399";
-    sources.push({
-      id: candidate.targetId,
-      name: candidate.name,
-      gravitationalParameterM3PerS2: gm,
-      positionM: isEarth ? { x: 0, y: 0, z: 0 } : relativeVector(
-        { x: candidate.xM, y: candidate.yM, z: candidate.zM }, earthOrigin
-      ),
-      velocityMps: isEarth ? { x: 0, y: 0, z: 0 } : relativeVector(
-        { x: candidate.vxMps, y: candidate.vyMps, z: candidate.vzMps }, earthVelocity
-      ),
-      referenceEpochSimulationTimeS: 0,
-      parentId: isEarth ? "10" : candidate.parentId ?? null,
-      ...(candidate.semiMajorAxisM === undefined ? {} : { semiMajorAxisM: candidate.semiMajorAxisM })
-    });
-  }
-  return sources.length > 0 ? sources : [EARTH_GRAVITY_BODY];
-}
+
 const EARTH_GRAVITY_SOURCES = gravitySourcesFromEphemeris(astronomySnapshot);
 
 function requireElement<T extends Element>(selector: string): T {
