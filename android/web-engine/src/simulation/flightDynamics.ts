@@ -1,7 +1,9 @@
+import { accelerationFromBody, selectHierarchicalGravityBody, type GravityBody } from "./gravity.ts";
+import { aerodynamicDragAcceleration, aerodynamicLiftAcceleration, geopotentialAltitudeFromGeometricAltitudeM, SHUTTLE_MEAN_AERODYNAMIC_CHORD_M, spaceShuttleEntryCoefficients, suttonGravesStagnationHeatFluxWm2, usStandardAtmosphere } from "./earthAtmosphere.ts";
 /**
  * Deterministic 6DOF rigid-body flight dynamics. SI units throughout.
  * Body axes: +X starboard, +Y up, -Z forward. Quaternion maps body to inertial.
- * This milestone excludes gravity, atmosphere, collisions, thermal and radiation.
+ * Gravity is supplied by ephemeris-positioned point-mass sources; atmosphere is separate.
  */
 export interface Vec3 { readonly x:number; readonly y:number; readonly z:number; }
 export interface Quaternion { readonly w:number; readonly x:number; readonly y:number; readonly z:number; }
@@ -20,6 +22,7 @@ export interface SpacecraftConfig {
   readonly rcsLeverArmM:number;
   readonly inertia:DiagonalInertia;
   readonly parameterStatus:string;
+  readonly aerodynamics?:Readonly<{referenceAreaM2:number;referenceBodyMeanRadiusM:number;noseRadiusM:number}>;
 }
 export interface FlightControls {
   readonly throttle:number;
@@ -39,6 +42,24 @@ export interface FlightState {
   readonly mainThrustN:number;
   readonly rcsForceN:number;
   readonly controlTorqueNm:Vec3;
+  readonly environment:AtmosphericFlightTelemetry|null;
+}
+export interface AtmosphericFlightTelemetry {
+  readonly altitudeM:number;
+  readonly geopotentialAltitudeM:number;
+  readonly densityKgM3:number;
+  readonly pressurePa:number;
+  readonly temperatureK:number;
+  readonly machNumber:number;
+  readonly angleOfAttackDeg:number;
+  readonly meanFreePathM:number;
+  readonly knudsenNumber:number;
+  readonly dragCoefficient:number|null;
+  readonly liftCoefficient:number|null;
+  readonly aerodynamicRegime:"continuum"|"transition"|"free-molecular"|null;
+  readonly dragAccelerationMps2:Vec3;
+  readonly liftAccelerationMps2:Vec3;
+  readonly stagnationHeatFluxWm2:number|null;
 }
 export const G0_MPS2=9.80665;
 export const FIXED_PHYSICS_STEP_S=1/120;
@@ -51,6 +72,8 @@ export const SPACECRAFT_CONFIGS:Readonly<Record<SpacecraftConfig["id"],Spacecraf
   engineSpecificImpulseS:316,rcsMaxForceN:2000,rcsSpecificImpulseS:220,
   rcsMaxTorqueNm:18000,rcsLeverArmM:8,
   inertia:Object.freeze({xKgM2:3.4e6,yKgM2:4.5e6,zKgM2:1.1e6}),
+  // NASA Shuttle Orbiter nose radius: 62 in = 1.5748 m (NASA report 1970-0005887).
+  aerodynamics:Object.freeze({referenceAreaM2:249.9,referenceBodyMeanRadiusM:6_371_008.8,noseRadiusM:1.5748}),
   parameterStatus:"SIMULATOR ESTIMATES · NOT FLIGHT-CERTIFIED"
  }),
  "deep-space-shuttle":Object.freeze({
@@ -107,15 +130,15 @@ function validateConfig(c:SpacecraftConfig):void{
  const nonnegative=[c.propellantCapacityKg,c.engineMaxThrustN,c.rcsMaxForceN,c.rcsMaxTorqueNm];
  if(nonnegative.some(v=>!Number.isFinite(v)||v<0))throw new Error("Propellant and actuator limits cannot be negative.");
 }
-export function createInitialFlightState(c:SpacecraftConfig,positionM:Vec3=ZERO_VECTOR):FlightState{
+export function createInitialFlightState(c:SpacecraftConfig,positionM:Vec3=ZERO_VECTOR,velocityMps:Vec3=ZERO_VECTOR):FlightState{
  validateConfig(c);
- return{positionM:{...positionM},velocityMps:ZERO_VECTOR,accelerationMps2:ZERO_VECTOR,
+ return{positionM:{...positionM},velocityMps:{...velocityMps},accelerationMps2:ZERO_VECTOR,
  orientation:IDENTITY_QUATERNION,angularVelocityRadPerSec:ZERO_VECTOR,
  angularAccelerationRadPerSec2:ZERO_VECTOR,propellantKg:c.propellantCapacityKg,
  massKg:c.dryMassKg+c.propellantCapacityKg,simulationTimeS:0,
- mainThrustN:0,rcsForceN:0,controlTorqueNm:ZERO_VECTOR};
+ mainThrustN:0,rcsForceN:0,controlTorqueNm:ZERO_VECTOR,environment:null};
 }
-export function stepFlight(state:FlightState,input:FlightControls,c:SpacecraftConfig,dt:number):FlightState{
+export function stepFlight(state:FlightState,input:FlightControls,c:SpacecraftConfig,dt:number,gravityBodies:readonly GravityBody[]=[]):FlightState{
  validateConfig(c);
  if(!Number.isFinite(dt)||dt<=0||dt>.25)throw new Error("Physics timestep must be in (0, 0.25] seconds.");
  const controls=normalizeControls(input);
@@ -136,7 +159,59 @@ export function stepFlight(state:FlightState,input:FlightControls,c:SpacecraftCo
 
  // Main engine thrust is along body -Z. Convert body force to inertial frame.
  const forceBody=add({x:0,y:0,z:-mainThrust},rcs);
- const acceleration=mul(rotateBodyVectorToWorld(state.orientation,forceBody),1/averageMass);
+ const thrustAcceleration=mul(rotateBodyVectorToWorld(state.orientation,forceBody),1/averageMass);
+ // Advance cached ephemeris sources from their common reference epoch using their
+ // instantaneous velocities. This is local first-order drift, not an N-body ephemeris.
+ const gravityBodiesAtCurrentTime=gravityBodies.map(body=>{
+  if(!body.velocityMps)return body;
+  const referenceTime=body.referenceEpochSimulationTimeS??0;
+  const elapsedS=state.simulationTimeS-referenceTime;
+  return{...body,positionM:add(body.positionM,mul(body.velocityMps,elapsedS))};
+ });
+ // Re-evaluate the parent/child SOI hierarchy at every fixed physics step.
+ const selectedGravityBody=gravityBodiesAtCurrentTime.length>0
+  ?selectHierarchicalGravityBody(state.positionM,gravityBodiesAtCurrentTime):null;
+ const gravityAcceleration=selectedGravityBody
+  ?accelerationFromBody(state.positionM,selectedGravityBody):ZERO_VECTOR;
+ let aerodynamicAcceleration:Vec3=ZERO_VECTOR;
+ let environment:AtmosphericFlightTelemetry|null=null;
+ const aeroConfig=c.aerodynamics;
+ const airspeed=magnitude(state.velocityMps);
+ if(aeroConfig&&airspeed>0){
+  const radiusM=magnitude(state.positionM);
+  if(radiusM>0){
+   const geometricAltitudeM=radiusM-aeroConfig.referenceBodyMeanRadiusM;
+   const geopotentialAltitudeM=geopotentialAltitudeFromGeometricAltitudeM(geometricAltitudeM);
+   const atmosphere=usStandardAtmosphere(geopotentialAltitudeM);
+   if(atmosphere){
+    const mach=airspeed/atmosphere.speedOfSoundMps;
+    const bodyForwardWorld=rotateBodyVectorToWorld(state.orientation,{x:0,y:0,z:-1});
+    const cosineAlpha=clamp(dot(bodyForwardWorld,mul(state.velocityMps,1/airspeed)),-1,1);
+    const alphaDeg=Math.acos(cosineAlpha)*180/Math.PI;
+    const meanFreePathM=atmosphere.meanFreePathM;
+    const knudsenNumber=meanFreePathM/SHUTTLE_MEAN_AERODYNAMIC_CHORD_M;
+    // NASA-TM-111566 force resolution: Cd=Ca*cos(alpha)+Cn*sin(alpha); Cl=Cn*cos(alpha)-Ca*sin(alpha).
+    const coefficients=spaceShuttleEntryCoefficients(alphaDeg,mach,knudsenNumber);
+    const dragAcceleration=coefficients
+     ?aerodynamicDragAcceleration(state.velocityMps,atmosphere.densityKgM3,
+       coefficients.dragCoefficient,aeroConfig.referenceAreaM2,averageMass):ZERO_VECTOR;
+    const liftAcceleration=coefficients
+     ?aerodynamicLiftAcceleration(state.velocityMps,bodyForwardWorld,atmosphere.densityKgM3,
+       coefficients.liftCoefficient,aeroConfig.referenceAreaM2,averageMass):ZERO_VECTOR;
+    aerodynamicAcceleration=add(dragAcceleration,liftAcceleration);
+    // Sutton–Graves is used only for continuum, hypersonic stagnation heating; it is not a TPS limit.
+    const stagnationHeatFluxWm2=knudsenNumber<=1e-3&&mach>=5
+     ?suttonGravesStagnationHeatFluxWm2(atmosphere.densityKgM3,airspeed,aeroConfig.noseRadiusM):null;
+    environment={altitudeM:geometricAltitudeM,geopotentialAltitudeM,densityKgM3:atmosphere.densityKgM3,
+     pressurePa:atmosphere.pressurePa,temperatureK:atmosphere.temperatureK,machNumber:mach,
+     angleOfAttackDeg:alphaDeg,meanFreePathM,knudsenNumber,
+     dragCoefficient:coefficients?.dragCoefficient??null,liftCoefficient:coefficients?.liftCoefficient??null,
+     aerodynamicRegime:coefficients?.regime??null,dragAccelerationMps2:dragAcceleration,
+     liftAccelerationMps2:liftAcceleration,stagnationHeatFluxWm2};
+   }
+  }
+ }
+ const acceleration=add(add(thrustAcceleration,gravityAcceleration),aerodynamicAcceleration);
  const velocity=add(state.velocityMps,mul(acceleration,dt));
  const position=add(state.positionM,mul(velocity,dt));
 
@@ -153,7 +228,7 @@ export function stepFlight(state:FlightState,input:FlightControls,c:SpacecraftCo
  return{positionM:position,velocityMps:velocity,accelerationMps2:acceleration,
   orientation,angularVelocityRadPerSec:nextOmega,angularAccelerationRadPerSec2:angularAcceleration,
   propellantKg:nextFuel,massKg:c.dryMassKg+nextFuel,simulationTimeS:state.simulationTimeS+dt,
-  mainThrustN:mainThrust,rcsForceN:magnitude(rcs),controlTorqueNm:torque};
+  mainThrustN:mainThrust,rcsForceN:magnitude(rcs),controlTorqueNm:torque,environment};
 }
 export function interpolateQuaternion(a:Quaternion,b:Quaternion,alphaInput:number):Quaternion{
  const alpha=clamp(alphaInput,0,1);
@@ -175,8 +250,9 @@ export class FixedStepFlightSimulation{
  readonly config:SpacecraftConfig;
  private previous:FlightState;
  private current:FlightState;
- constructor(config:SpacecraftConfig,initialState:FlightState=createInitialFlightState(config)){
-  validateConfig(config);this.config=config;this.previous=initialState;this.current=initialState;
+ private readonly gravityBodies:readonly GravityBody[];
+ constructor(config:SpacecraftConfig,initialState:FlightState=createInitialFlightState(config),gravityBodies:readonly GravityBody[]=[]){
+  validateConfig(config);this.config=config;this.gravityBodies=gravityBodies;this.previous=initialState;this.current=initialState;
  }
  get previousState():FlightState{return this.previous;}
  get currentState():FlightState{return this.current;}
@@ -189,7 +265,7 @@ export class FixedStepFlightSimulation{
   let steps=0;
   while(this.accumulator+1e-12>=FIXED_PHYSICS_STEP_S&&steps<30){
    this.previous=this.current;
-   this.current=stepFlight(this.current,this.controls,this.config,FIXED_PHYSICS_STEP_S);
+   this.current=stepFlight(this.current,this.controls,this.config,FIXED_PHYSICS_STEP_S,this.gravityBodies);
    this.accumulator-=FIXED_PHYSICS_STEP_S;steps++;
   }
   return steps;

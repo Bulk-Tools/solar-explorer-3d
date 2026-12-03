@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#030712" />
   <meta name="description" content="Solar Explorer 3D spacecraft simulator" />
   <title>Solar Explorer 3D</title>
@@ -12,15 +12,20 @@
     html,body,#app { width:100%;height:100%;margin:0;overflow:hidden;background:#030712; }
     canvas { display:block;width:100%;height:100%;touch-action:none; }
     .hud { position:fixed;inset:0;pointer-events:none;color:var(--text); }
-    .topbar { position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start; }
+    .topbar { position:absolute;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;justify-content:space-between;gap:8px;align-items:flex-start; }
     .brand { font-size:10px;letter-spacing:.2em;color:#8edfff;font-weight:800; }
     .status { margin-top:5px;font-size:8px;color:#a5b4c8;letter-spacing:.08em; }
     .telemetry { width:min(58%,340px);text-align:right;font:8px/1.55 ui-monospace,monospace;color:#d2e6f2;text-shadow:0 1px 4px #000; }
     .telemetry-grid { margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;text-align:right; }
     .telemetry-grid span { color:#8edfff; }
     .telemetry .muted { color:#91aabd; }
-    .hint { position:absolute;left:12px;bottom:min(54vh,420px);font-size:8px;letter-spacing:.06em;color:#8aa5b9;text-shadow:0 1px 4px #000; }
-    .dock { position:absolute;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));max-height:51vh;overflow-y:auto;display:grid;gap:6px;pointer-events:auto;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);backdrop-filter:blur(12px); }
+    .hint { position:absolute;left:max(12px,env(safe-area-inset-left));bottom:calc(52px + env(safe-area-inset-bottom));font-size:8px;letter-spacing:.06em;color:#8aa5b9;text-shadow:0 1px 4px #000; }
+    .dock { position:absolute;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));max-height:38vh;overflow:hidden;display:flex;flex-direction:column;gap:6px;pointer-events:auto;padding:7px;border:1px solid var(--line);border-radius:12px;background:var(--panel);backdrop-filter:blur(12px); }
+    .dock-header { display:flex;align-items:center;justify-content:space-between;gap:8px; }
+    .dock-toggle { flex:0 0 auto;min-width:112px;min-height:28px;font-size:8px; }
+    .dock-content { min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:6px; }
+    .dock.collapsed .dock-content { display:none; }
+    .dock.collapsed { max-height:none; }
     .dock-label { font-size:8px;letter-spacing:.16em;color:var(--muted);font-weight:800;margin:2px 1px 0; }
     .button-row { display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;padding-bottom:1px; }
     .button-row::-webkit-scrollbar { display:none; }
@@ -34,9 +39,13 @@
     .axis-buttons { display:grid;grid-template-columns:repeat(3,1fr);gap:4px; }
     .axis-buttons button { min-width:0;min-height:31px; }
     .throttle-row { display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font:8px ui-monospace,monospace;color:#c8deec; }
+    .catalogue-row { display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center; }
+    select { min-width:0;min-height:32px;border:1px solid #28506b;border-radius:7px;padding:0 7px;color:#dff6ff;background:rgba(7,22,39,.96);font-size:8px; }
+    .catalogue-status { font-size:7px;line-height:1.4;color:var(--muted); }
+    .astronomy-state { margin-top:4px;font:7px/1.35 ui-monospace,monospace;color:#a8c4d6;white-space:pre-line;overflow-wrap:anywhere; }
     input[type="range"] { width:100%;accent-color:#72d8ff; }
     .error { position:absolute;inset:35% 10% auto;text-align:center;color:#ffb4b4;font-size:13px; }
-    @media(min-width:700px) { .dock{left:50%;right:auto;width:min(720px,calc(100% - 28px));transform:translateX(-50%);}button{min-height:36px;font-size:9px;} }
+    @media(min-width:700px) { .dock{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));width:min(720px,calc(100% - 28px));margin-inline:auto;}button{min-height:36px;font-size:9px;} }
   </style>
 </head>
 <body>
@@ -52,14 +61,27 @@
           <div>FUEL <span id="propellant-value">— kg</span></div><div>MASS <span id="mass-value">— kg</span></div>
           <div>THRUST <span id="thrust-value">0.00 kN</span></div><div>RCS <span id="rcs-value">0.0 N</span></div>
         </div>
+        <div>ALT <span id="altitude-value">— km</span> · APO <span id="apoapsis-value">— km</span></div>
+        <div>PERI <span id="periapsis-value">— km</span> · INC <span id="inclination-value">—°</span></div>
+        <div>ECC <span id="eccentricity-value">—</span></div>
+        <div>ρ <span id="atmos-density-value">—</span> · P <span id="atmos-pressure-value">—</span> · T <span id="atmos-temp-value">—</span></div>
+        <div>MACH <span id="mach-value">—</span> · Q̇ <span id="heat-flux-value">—</span></div>
+        <div id="flight-warning" class="muted">ORBITAL SAFETY: INITIALISING</div>
+        <div id="astronomy-state" class="astronomy-state" aria-live="polite">JPL EPHEMERIS · LOADING OFFLINE CACHE</div>
+        <div id="performance-value" class="muted">PERF: 30 s warm-up · 5 min sample</div>
         <div>POS <span id="position-value">0, 0, 0 m</span></div>
         <div>R/P/Y <span id="attitude-value">0° / 0° / 0°</span></div>
         <div>ENGINE <span id="propulsion-status">STANDBY</span></div>
-        <div class="muted">ALTITUDE / TEMP / RADIATION: NOT MODELED</div>
+        <div class="muted">RADIATION: NOT MODELLED · TPS LIMIT: NOT CONFIGURED</div>
       </div>
     </div>
     <div class="hint">HOLD RCS BUTTONS TO TRANSLATE / ROTATE · THROTTLE DRIVES FORWARD (-Z)</div>
-    <div class="dock">
+    <div class="dock collapsed" id="control-dock">
+      <div class="dock-header">
+        <div class="dock-label">FLIGHT CONTROLS</div>
+        <button class="dock-toggle" id="dock-toggle" type="button" aria-expanded="false" aria-controls="dock-content">SHOW CONTROLS +</button>
+      </div>
+      <div class="dock-content" id="dock-content">
       <div class="dock-label">MAIN PROPULSION</div>
       <div class="throttle-row"><span>THROTTLE</span><input id="throttle" type="range" min="0" max="1" step="0.01" value="0" aria-label="Main engine throttle" /><span id="throttle-value">0%</span></div>
       <div class="dock-label">TRANSLATION · HOLD TO FIRE RCS</div>
@@ -82,7 +104,20 @@
       <div class="button-row" role="group" aria-label="Select camera mode">
         <button type="button" data-camera-mode="cockpit" aria-pressed="false">COCKPIT</button><button type="button" data-camera-mode="chase" class="active" aria-pressed="true">CHASE</button><button type="button" data-camera-mode="inspection" aria-pressed="false">INSPECT</button><button type="button" data-camera-mode="free" aria-pressed="false">FREE</button><button type="button" data-camera-mode="surface" aria-pressed="false">SURFACE</button>
       </div>
+      <div class="dock-label">CELESTIAL CATALOGUE · LAZY VISUAL PREVIEW</div>
+      <div class="catalogue-row">
+        <select id="catalogue-body" aria-label="Select celestial body preview">
+          <option value="399">Earth</option><option value="301">Moon</option><option value="499">Mars</option>
+          <option value="599">Jupiter</option><option value="699">Saturn</option><option value="799">Uranus</option>
+          <option value="899">Neptune</option><option value="999">Pluto</option><option value="20000001">Ceres</option>
+          <option value="1000012">67P / Churyumov–Gerasimenko</option>
+        </select>
+        <button id="catalogue-load" type="button">LOAD</button>
+        <button id="catalogue-unload" type="button">UNLOAD</button>
+      </div>
+      <div id="catalogue-status" class="catalogue-status" aria-live="polite">No catalogue preview loaded. Visuals are not to scale and do not represent live ephemeris positions.</div>
       <div class="dock-label">KEYBOARD · W/S FORWARD/BACK · A/D LEFT/RIGHT · R/F UP/DOWN · ARROWS PITCH/YAW · Q/E ROLL</div>
+      </div>
     </div>
   </div>
   <script type="module" src="/src/main.ts"></script>

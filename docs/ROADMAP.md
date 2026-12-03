@@ -7,7 +7,7 @@ the final feature scope.
 1. Android foundation, local Three.js delivery and repeatable CI.
 2. Spacecraft visual systems, cockpit and camera suite.
 3. Deterministic 6DOF flight dynamics and propulsion.
-4. Gravity, orbital mechanics and Earth flight.
+4. Gravity, orbital mechanics and Earth flight — implementation in progress; Earth point-mass gravity and two-body orbital kernel added, full atmospheric flight and target-device validation pending.
 5. JPL Horizons / SPICE data pipeline and coordinate/time framework.
 6. Solar System catalogue and hierarchical gravity sources.
 7. Deep-space navigation, interplanetary propulsion and mission planning.

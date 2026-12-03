@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {FixedStepFlightSimulation,SPACECRAFT_CONFIGS,createInitialFlightState,magnitude,quaternionNormalize,stepFlight} from "./flightDynamics.ts";
+import {FIXED_PHYSICS_STEP_S,FixedStepFlightSimulation,SPACECRAFT_CONFIGS,createInitialFlightState,magnitude,quaternionNormalize,stepFlight} from "./flightDynamics.ts";
 import {MAIN_ENGINE_BELL_POSITIONS} from "../spacecraft/mainEngineLayout.ts";
+import {EARTH_GRAVITY_BODY,accelerationFromBody} from "./gravity.ts";
+import {usStandardAtmosphere,spaceShuttleEntryAxialDragCoefficient,spaceShuttleEntryNormalForceCoefficient,spaceShuttleEntryDragCoefficient} from "./earthAtmosphere.ts";
+import {EARTH_EQUATORIAL_RADIUS_M,EARTH_GM_M3_S2,circularOrbitVelocityMps} from "./orbitalMechanics.ts";
 const config=SPACECRAFT_CONFIGS["deep-space-shuttle"];
 const neutral={throttle:0,translation:{x:0,y:0,z:0},rotation:{x:0,y:0,z:0}};
 test("main thrust accelerates along body -Z",()=>{
@@ -65,4 +68,123 @@ test("orbiter model defines three triangular main-engine bell positions",()=>{
   {x:-0.28,y:-0.08},{x:0,y:0.22},{x:0.28,y:-0.08}
  ]);
  assert.ok(MAIN_ENGINE_BELL_POSITIONS.every(position=>position.z===1.92));
+});
+
+test("fixed-step flight simulation applies Newtonian Earth gravity to authoritative acceleration",()=>{
+ const radius=EARTH_EQUATORIAL_RADIUS_M+400_000;
+ const speed=circularOrbitVelocityMps(EARTH_GM_M3_S2,radius);
+ const initial=createInitialFlightState(config,{x:radius,y:0,z:0},{x:0,y:0,z:speed});
+ const sim=new FixedStepFlightSimulation(config,initial,[EARTH_GRAVITY_BODY]);
+ sim.advance(1/120);
+ assert.ok(sim.currentState.accelerationMps2.x<0);
+ assert.ok(Math.abs(sim.currentState.accelerationMps2.x+EARTH_GM_M3_S2/(radius*radius))<1e-9);
+});
+
+test("Earth-gravity flight simulation holds a 400 km circular orbit for one period",()=>{
+ const radius=EARTH_EQUATORIAL_RADIUS_M+400_000;
+ const circularSpeed=circularOrbitVelocityMps(EARTH_GM_M3_S2,radius);
+ const initial=createInitialFlightState(config,{x:radius,y:0,z:0},{x:0,y:circularSpeed,z:0});
+ const simulation=new FixedStepFlightSimulation(config,initial,[EARTH_GRAVITY_BODY]);
+ const period=2*Math.PI*Math.sqrt(radius**3/EARTH_GM_M3_S2);
+ const totalSteps=Math.round(period/FIXED_PHYSICS_STEP_S);
+ let remaining=totalSteps;
+ while(remaining>0){
+  const batchSteps=Math.min(30,remaining);
+  simulation.advance(batchSteps*FIXED_PHYSICS_STEP_S);
+  remaining-=batchSteps;
+ }
+ const final=simulation.currentState;
+ assert.ok(Math.abs(magnitude(final.positionM)-radius)<=100,
+  "final radius drift exceeded 100 m: "+(magnitude(final.positionM)-radius));
+ assert.ok(Math.abs(magnitude(final.velocityMps)-circularSpeed)<=1,
+  "final speed error exceeded 1 m/s: "+(magnitude(final.velocityMps)-circularSpeed));
+});
+
+ 
+test("NASA Shuttle entry drag is coupled to flight acceleration within its documented regime",()=>{
+ const orbiter=SPACECRAFT_CONFIGS["space-shuttle"];
+ const radius=6_371_008.8+60_000;
+ const speed=7_600;
+ const half=25*Math.PI/180;
+ const initial={...createInitialFlightState(orbiter,{x:radius,y:0,z:0},{x:0,y:speed,z:0}),
+  orientation:{w:Math.cos(half),x:Math.sin(half),y:0,z:0}};
+ const sim=new FixedStepFlightSimulation(orbiter,initial,[EARTH_GRAVITY_BODY]);
+ sim.advance(1/120);
+ assert.ok(sim.currentState.accelerationMps2.y<0,"drag must oppose the +Y relative airflow");
+ const atmosphere=usStandardAtmosphere(59_440);
+ assert.ok(atmosphere&&atmosphere.densityKgM3>0);
+ const environment=sim.currentState.environment;
+ assert.ok(environment);
+ assert.ok(environment.dragCoefficient!==null&&environment.dragCoefficient>0);
+ assert.ok(environment.liftCoefficient!==null&&environment.liftCoefficient>0);
+ assert.ok(environment.dragAccelerationMps2.y<0);
+ assert.ok(environment.liftAccelerationMps2.z<0);
+ assert.ok(environment.stagnationHeatFluxWm2!==null&&environment.stagnationHeatFluxWm2>0);
+ assert.ok(environment.knudsenNumber<1e-3);
+ const axial=spaceShuttleEntryAxialDragCoefficient(40);
+ const normal=spaceShuttleEntryNormalForceCoefficient(40);
+ const totalDrag=spaceShuttleEntryDragCoefficient(40);
+ assert.ok((axial??0)>0);
+ assert.ok((normal??0)>1,"NASA normal-force coefficient must be included");
+ assert.ok((totalDrag??0)>(axial??0),"normal-force projection must increase flow-aligned drag");
+ assert.ok(Math.abs((totalDrag??0)-((axial??0)*Math.cos(40*Math.PI/180)+(normal??0)*Math.sin(40*Math.PI/180)))<1e-12);
+ assert.equal(spaceShuttleEntryAxialDragCoefficient(90),null);
+ assert.equal(spaceShuttleEntryNormalForceCoefficient(90),null);
+ assert.equal(spaceShuttleEntryDragCoefficient(90),null);
+});
+
+
+test("flight integration switches its selected gravity source across nested SOI boundaries",()=>{
+ const au=149_597_870_700;
+ const earthPosition={x:au,y:0,z:0};
+ const moonPosition={x:au+384_400_000,y:0,z:0};
+ const bodies=[
+  {id:"sun",name:"Sun",gravitationalParameterM3PerS2:1.32712440041279419e20,
+   positionM:{x:0,y:0,z:0},parentId:null},
+  {id:"earth",name:"Earth",gravitationalParameterM3PerS2:3.98600435507e14,
+   positionM:earthPosition,parentId:"sun",semiMajorAxisM:au},
+  {id:"moon",name:"Moon",gravitationalParameterM3PerS2:4.902800118e12,
+   positionM:moonPosition,parentId:"earth",semiMajorAxisM:384_400_000},
+  {id:"ceres",name:"Ceres",gravitationalParameterM3PerS2:62.6284e9,
+   positionM:{x:2.769289292143484*au,y:0,z:0},parentId:"sun",
+   semiMajorAxisM:2.769289292143484*au}
+ ];
+ const stateAt=(position)=>createInitialFlightState(config,position,{x:0,y:0,z:0});
+ const earthSide={x:au+6_778_136.6,y:0,z:0};
+ const moonSide={x:moonPosition.x+1_000_000,y:0,z:0};
+ const outsideMoonSoi={x:moonPosition.x+100_000_000,y:0,z:0};
+ const ceresSide={x:2.769289292143484*au+1_000_000,y:0,z:0};
+ for(const [position,expected] of [[earthSide,bodies[1]],[moonSide,bodies[2]],[outsideMoonSoi,bodies[1]],[ceresSide,bodies[3]]]){
+  const state=stepFlight(stateAt(position),neutral,config,.01,bodies);
+  const expectedAcceleration=accelerationFromBody(position,expected);
+  assert.ok(Math.abs(state.accelerationMps2.x-expectedAcceleration.x)<1e-12,
+   "flight step must use selected "+expected.name+" gravity source");
+  assert.ok(Math.abs(state.accelerationMps2.y-expectedAcceleration.y)<1e-12);
+  assert.ok(Math.abs(state.accelerationMps2.z-expectedAcceleration.z)<1e-12);
+ }
+});
+
+
+test("flight step propagates cached gravity positions from the shared ephemeris epoch",()=>{
+ const au=149_597_870_700;
+ const moonPosition={x:au+384_400_000,y:0,z:0};
+ const moon={id:"moon",name:"Moon",gravitationalParameterM3PerS2:4.902800118e12,
+  positionM:moonPosition,velocityMps:{x:1_000,y:0,z:0},referenceEpochSimulationTimeS:0,
+  parentId:"earth",semiMajorAxisM:384_400_000};
+ const bodies=[
+  {id:"sun",name:"Sun",gravitationalParameterM3PerS2:1.32712440041279419e20,
+   positionM:{x:0,y:0,z:0},parentId:null},
+  {id:"earth",name:"Earth",gravitationalParameterM3PerS2:3.98600435507e14,
+   positionM:{x:au,y:0,z:0},parentId:"sun",semiMajorAxisM:au},
+  moon
+ ];
+ const position={x:moonPosition.x+10_000+1_000_000,y:0,z:0};
+ const initial=createInitialFlightState(config,position,{x:0,y:0,z:0});
+ const atTenSeconds={...initial,simulationTimeS:10};
+ const state=stepFlight(atTenSeconds,neutral,config,.01,bodies);
+ const propagatedMoon={...moon,positionM:{x:moonPosition.x+10_000,y:0,z:0}};
+ const expected=accelerationFromBody(position,propagatedMoon);
+ assert.ok(Math.abs(state.accelerationMps2.x-expected.x)<1e-12);
+ assert.ok(Math.abs(state.accelerationMps2.y-expected.y)<1e-12);
+ assert.ok(Math.abs(state.accelerationMps2.z-expected.z)<1e-12);
 });

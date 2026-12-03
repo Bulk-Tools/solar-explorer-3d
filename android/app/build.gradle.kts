@@ -23,6 +23,7 @@ val buildWebEngine = tasks.register<Exec>("buildWebEngine") {
     workingDir(webEngineDir)
     commandLine("npm", "run", "build")
     inputs.dir(File(webEngineDir, "src"))
+    inputs.dir(File(webEngineDir, "public"))
     inputs.file(File(webEngineDir, "index.html"))
     inputs.file(File(webEngineDir, "tsconfig.json"))
     inputs.file(File(webEngineDir, "vite.config.ts"))

@@ -1,18 +1,95 @@
 import * as THREE from "three";
+import { loadAstronomyCoordinateContract, loadAstronomySnapshotSafely, readAstronomySnapshot, type AstronomyEphemerisSnapshot } from "./astronomy/coordinateTime.ts";
+import { CELESTIAL_VISUALS } from "./catalogue/catalogueVisuals.ts";
+import { LazyCelestialBodyLoader } from "./catalogue/lazyCelestialBodyLoader.ts";
 import { CAMERA_MODES, CameraController, type CameraMode } from "./cameras/cameraController";
 import { createSpacecraft, updateSpacecraftDisplays, type SpacecraftId, type SpacecraftVisual } from "./spacecraft/spacecraftFactory";
 import { MAIN_ENGINE_BELL_POSITIONS } from "./spacecraft/mainEngineLayout";
 import {
   FixedStepFlightSimulation,
   SPACECRAFT_CONFIGS,
+  createInitialFlightState,
   interpolateFlightState,
   magnitude,
   type FlightControls,
   type FlightState,
   type Vec3
 } from "./simulation/flightDynamics";
+import { EARTH_GRAVITY_BODY, type GravityBody } from "./simulation/gravity.ts";
+import { evaluateAtmosphericFlightSafety, evaluateOrbitalSafety } from "./simulation/flightSafety.ts";
+import { ASTRONOMICAL_UNIT_M, EARTH_MEAN_RADIUS_M, EARTH_EQUATORIAL_RADIUS_M, EARTH_GM_M3_S2, MOON_GM_M3_S2, SUN_GM_M3_S2, circularOrbitVelocityMps, elementsFromState } from "./simulation/orbitalMechanics.ts";
 
-const METRES_TO_SCENE_UNITS = 0.135;
+// Load the bundled ICRF/TDB contract defensively. A missing or invalid optional
+// astronomy payload must not prevent the core Earth-orbit simulator from starting.
+const astronomySnapshot = await loadAstronomySnapshotSafely(
+  loadAstronomyCoordinateContract,
+  readAstronomySnapshot,
+  (error) => console.warn("Astronomy contract or seeded ephemeris unavailable; using the safe fallback.", error)
+);
+
+// Earth radius maps to the globe 8 render units; spacecraft geometry remains presentation-scaled.
+const METRES_TO_SCENE_UNITS = 8 / EARTH_EQUATORIAL_RADIUS_M;
+const EARTH_ROTATION_RATE_RAD_S = 7.2921150e-5;
+const INITIAL_ORBIT_ALTITUDE_M = 400_000;
+const INITIAL_ORBIT_RADIUS_M = EARTH_EQUATORIAL_RADIUS_M + INITIAL_ORBIT_ALTITUDE_M;
+function initialEarthOrbitState(config: (typeof SPACECRAFT_CONFIGS)[keyof typeof SPACECRAFT_CONFIGS]): FlightState {
+  return createInitialFlightState(config,
+    { x: INITIAL_ORBIT_RADIUS_M, y: 0, z: 0 },
+    { x: 0, y: circularOrbitVelocityMps(EARTH_GM_M3_S2, INITIAL_ORBIT_RADIUS_M), z: 0 });
+}
+function relativeVector(a: Vec3, b: Vec3): Vec3 {
+  return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
+}
+function gravitySourcesFromEphemeris(snapshot: AstronomyEphemerisSnapshot | null): readonly GravityBody[] {
+  if (!snapshot) return [EARTH_GRAVITY_BODY];
+  const body = (targetId: string) => snapshot.bodies.find((candidate) => candidate.targetId === targetId);
+  const sun = body("10");
+  const earth = body("399");
+  const moon = body("301");
+  const ceres = body("1;");
+  // Flight-state coordinates are Earth-centred when Earth is available. Keep
+  // every seeded source that exists; a missing sibling must not discard valid
+  // ephemerides for the remaining bodies.
+  const earthOrigin = earth ? { x: earth.xM, y: earth.yM, z: earth.zM } : { x: 0, y: 0, z: 0 };
+  const earthVelocity = earth ? { x: earth.vxMps, y: earth.vyMps, z: earth.vzMps } : { x: 0, y: 0, z: 0 };
+  const sources: GravityBody[] = [];
+  if (sun) {
+    sources.push({
+      id: "10", name: "Sun", gravitationalParameterM3PerS2: SUN_GM_M3_S2,
+      positionM: relativeVector({ x: sun.xM, y: sun.yM, z: sun.zM }, earthOrigin),
+      velocityMps: relativeVector({ x: sun.vxMps, y: sun.vyMps, z: sun.vzMps }, earthVelocity),
+      referenceEpochSimulationTimeS: 0, parentId: null
+    });
+  }
+  if (earth) {
+    sources.push({
+      id: "399", name: "Earth", gravitationalParameterM3PerS2: EARTH_GM_M3_S2,
+      positionM: { x: 0, y: 0, z: 0 }, velocityMps: { x: 0, y: 0, z: 0 },
+      referenceEpochSimulationTimeS: 0, parentId: sun ? "10" : null,
+      ...(sun ? { semiMajorAxisM: ASTRONOMICAL_UNIT_M } : {})
+    });
+  }
+  if (moon) {
+    sources.push({
+      id: "301", name: "Moon", gravitationalParameterM3PerS2: MOON_GM_M3_S2,
+      positionM: relativeVector({ x: moon.xM, y: moon.yM, z: moon.zM }, earthOrigin),
+      velocityMps: relativeVector({ x: moon.vxMps, y: moon.vyMps, z: moon.vzMps }, earthVelocity),
+      referenceEpochSimulationTimeS: 0, parentId: earth ? "399" : null,
+      ...(earth ? { semiMajorAxisM: 384_400_000 } : {})
+    });
+  }
+  if (ceres) {
+    sources.push({
+      id: "20000001", name: "Ceres", gravitationalParameterM3PerS2: 62.6284e9,
+      positionM: relativeVector({ x: ceres.xM, y: ceres.yM, z: ceres.zM }, earthOrigin),
+      velocityMps: relativeVector({ x: ceres.vxMps, y: ceres.vyMps, z: ceres.vzMps }, earthVelocity),
+      referenceEpochSimulationTimeS: 0, parentId: sun ? "10" : null,
+      ...(sun ? { semiMajorAxisM: 2.769289292143484 * ASTRONOMICAL_UNIT_M } : {})
+    });
+  }
+  return sources.length > 0 ? sources : [EARTH_GRAVITY_BODY];
+}
+const EARTH_GRAVITY_SOURCES = gravitySourcesFromEphemeris(astronomySnapshot);
 
 function requireElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
@@ -22,6 +99,7 @@ function requireElement<T extends Element>(selector: string): T {
 
 const app = requireElement<HTMLDivElement>("#app");
 const status = requireElement<HTMLDivElement>("#system-status");
+const astronomyStateHud = requireElement<HTMLElement>("#astronomy-state");
 const cameraLabel = requireElement<HTMLSpanElement>("#camera-label");
 const spacecraftLabel = requireElement<HTMLSpanElement>("#spacecraft-label");
 const speedValue = requireElement<HTMLElement>("#speed-value");
@@ -38,6 +116,26 @@ const throttleValue = requireElement<HTMLElement>("#throttle-value");
 const cameraButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-camera-mode]"));
 const spacecraftButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-spacecraft-id]"));
 const controlButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-control-axis]"));
+const controlDock = requireElement<HTMLElement>("#control-dock");
+const dockToggle = requireElement<HTMLButtonElement>("#dock-toggle");
+const catalogueSelect = requireElement<HTMLSelectElement>("#catalogue-body");
+const catalogueLoadButton = requireElement<HTMLButtonElement>("#catalogue-load");
+const catalogueUnloadButton = requireElement<HTMLButtonElement>("#catalogue-unload");
+const catalogueStatus = requireElement<HTMLElement>("#catalogue-status");
+
+function renderAstronomySnapshot(snapshot: AstronomyEphemerisSnapshot | null): void {
+  if (!snapshot) {
+    astronomyStateHud.textContent = "JPL EPHEMERIS · NATIVE DATABASE BRIDGE UNAVAILABLE";
+    return;
+  }
+  const lines = snapshot.bodies.map((body) =>
+    body.name + " XYZ " + body.xM.toExponential(2) + " " +
+    body.yM.toExponential(2) + " " + body.zM.toExponential(2) + " m"
+  );
+  astronomyStateHud.textContent = "JPL HORIZONS · " + snapshot.referenceFrame + "/" +
+    snapshot.timeScale + " · TDB JD " + snapshot.epochTdbJd.toFixed(1) + "\n" + lines.join("\n");
+}
+renderAstronomySnapshot(astronomySnapshot);
 
 if (cameraButtons.length !== CAMERA_MODES.length || spacecraftButtons.length !== 2 || controlButtons.length !== 12) {
   throw new Error("Expected two spacecraft, five camera modes and twelve flight controls.");
@@ -95,17 +193,53 @@ const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({
 }));
 scene.add(stars);
 
+function createProceduralEarthTexture(): THREE.CanvasTexture {
+  // Deterministic illustrative map, not observed NASA PDS imagery.
+  const canvas=document.createElement("canvas");canvas.width=1024;canvas.height=512;
+  const ctx=canvas.getContext("2d");
+  if(!ctx)throw new Error("Canvas 2D context unavailable for Earth texture.");
+  const ocean=ctx.createLinearGradient(0,0,0,512);
+  ocean.addColorStop(0,"#174e7c");ocean.addColorStop(.5,"#0d3d6d");ocean.addColorStop(1,"#082b4d");
+  ctx.fillStyle=ocean;ctx.fillRect(0,0,1024,512);
+  const continents:number[][][]=[
+   [[80,85],[115,60],[155,65],[185,90],[210,100],[225,130],[205,150],[190,180],[170,205],[160,245],[140,270],[125,240],[115,205],[95,180],[82,145]],
+   [[185,260],[220,275],[245,310],[255,350],[240,395],[220,430],[205,405],[195,365],[180,330],[170,295]],
+   [[280,80],[330,60],[380,70],[420,85],[460,80],[500,95],[540,90],[585,110],[620,130],[650,145],[680,135],[720,150],[750,170],[780,165],[805,190],[790,220],[755,225],[730,210],[700,230],[670,220],[650,245],[620,235],[600,210],[570,220],[545,205],[520,215],[500,190],[470,180],[450,155],[420,160],[400,140],[370,150],[345,130],[320,140],[300,120]],
+   [[460,190],[490,210],[510,250],[505,290],[485,330],[465,360],[445,330],[435,290],[440,250]],
+   [[720,300],[755,290],[790,305],[820,330],[810,355],[780,370],[750,355],[730,330]],
+   [[850,70],[890,65],[915,90],[900,120],[870,115]]
+  ];
+  for(const polygon of continents){ctx.beginPath();polygon.forEach(([x,y],i)=>i===0?ctx.moveTo(x,y):ctx.lineTo(x,y));
+   ctx.closePath();ctx.fillStyle="#477c58";ctx.fill();ctx.strokeStyle="#91a575";ctx.lineWidth=2;ctx.stroke();}
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=THREE.RepeatWrapping;return texture;
+}
+function createProceduralCloudTexture(): THREE.CanvasTexture {
+  // Deterministic cloud-like bands, deliberately not an observed weather map.
+  const canvas=document.createElement("canvas");canvas.width=1024;canvas.height=512;
+  const ctx=canvas.getContext("2d");
+  if(!ctx)throw new Error("Canvas 2D context unavailable for cloud texture.");
+  let state=0x4c10a7;
+  const next=():number=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};
+  for(let i=0;i<420;i++){const x=next()*1024,y=next()*512,w=18+next()*65,h=2+next()*8;
+   ctx.beginPath();ctx.ellipse(x,y,w,h,next()*.5,0,Math.PI*2);
+   ctx.fillStyle="rgba(235,245,255,"+(0.035+next()*.12)+")";ctx.fill();}
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=THREE.RepeatWrapping;return texture;
+}
 const earth = new THREE.Mesh(
-  new THREE.SphereGeometry(8, 48, 32),
-  new THREE.MeshStandardMaterial({ color: 0x1c5f9c, roughness: 0.92, metalness: 0.02 })
+  new THREE.SphereGeometry(8, 64, 48),
+  new THREE.MeshStandardMaterial({ map:createProceduralEarthTexture(), roughness:0.94, metalness:0.01 })
 );
-earth.position.set(-16, -4, -42);
+earth.position.set(0, 0, 0);
+earth.rotation.x = Math.PI / 2; // align the rendered globe pole with the ECI +Z axis
 scene.add(earth);
+const earthClouds=new THREE.Mesh(
+  new THREE.SphereGeometry(8.055,48,32),
+  new THREE.MeshBasicMaterial({map:createProceduralCloudTexture(),transparent:true,opacity:0.72,depthWrite:false})
+);
+earthClouds.position.copy(earth.position);earthClouds.rotation.x=Math.PI/2;scene.add(earthClouds);
 earth.add(new THREE.Mesh(
   new THREE.SphereGeometry(8.18, 48, 32),
-  new THREE.MeshBasicMaterial({
-    color: 0x398bd2, transparent: true, opacity: 0.12, side: THREE.BackSide
-  })
+  new THREE.MeshBasicMaterial({color:0x398bd2,transparent:true,opacity:0.12,side:THREE.BackSide})
 ));
 
 function disposeObject(root: THREE.Object3D): void {
@@ -178,13 +312,20 @@ function updateMainEngineExhaust(visuals: readonly MainExhaustVisual[], thrustN:
 
 let activeSpacecraft: SpacecraftVisual = createSpacecraft("deep-space-shuttle");
 let mainEngineExhaust = createMainEngineExhaust(activeSpacecraft.root);
-let simulation = new FixedStepFlightSimulation(SPACECRAFT_CONFIGS["deep-space-shuttle"]);
+let simulation = new FixedStepFlightSimulation(
+  SPACECRAFT_CONFIGS["deep-space-shuttle"],
+  initialEarthOrbitState(SPACECRAFT_CONFIGS["deep-space-shuttle"]),
+  EARTH_GRAVITY_SOURCES
+);
 let controls: FlightControls = {
   throttle: 0,
   translation: { x: 0, y: 0, z: 0 },
   rotation: { x: 0, y: 0, z: 0 }
 };
 scene.add(activeSpacecraft.root);
+const catalogueLoader = new LazyCelestialBodyLoader(scene, undefined, 2);
+let activeCatalogueVisualId: string | null = null;
+let activeCatalogueVisualGroup: THREE.Group | null = null;
 const cameraController = new CameraController(camera, renderer.domElement);
 
 function setCameraMode(mode: CameraMode): void {
@@ -202,6 +343,37 @@ function setCameraMode(mode: CameraMode): void {
     button.setAttribute("aria-pressed", String(active));
   });
 }
+
+dockToggle.addEventListener("click", () => {
+  const collapsed = controlDock.classList.toggle("collapsed");
+  dockToggle.setAttribute("aria-expanded", String(!collapsed));
+  dockToggle.textContent = collapsed ? "SHOW CONTROLS +" : "HIDE CONTROLS −";
+});
+
+catalogueLoadButton.addEventListener("click", async () => {
+  const descriptor = CELESTIAL_VISUALS.find((body) => body.id === catalogueSelect.value);
+  if (!descriptor) {
+    catalogueStatus.textContent = "Select a catalogue body first.";
+    return;
+  }
+  if (activeCatalogueVisualId) catalogueLoader.unload(activeCatalogueVisualId);
+  try {
+    activeCatalogueVisualGroup = await catalogueLoader.load(descriptor, new THREE.Vector3());
+    activeCatalogueVisualId = descriptor.id;
+    catalogueStatus.textContent = descriptor.name + " · VISUAL PREVIEW ONLY · NOT TO SCALE · NOT AN EPHEMERIS POSITION";
+  } catch (error) {
+    activeCatalogueVisualGroup = null;
+    activeCatalogueVisualId = null;
+    catalogueStatus.textContent = "Preview load failed: " + (error instanceof Error ? error.message : String(error));
+  }
+});
+
+catalogueUnloadButton.addEventListener("click", () => {
+  if (activeCatalogueVisualId) catalogueLoader.unload(activeCatalogueVisualId);
+  activeCatalogueVisualId = null;
+  activeCatalogueVisualGroup = null;
+  catalogueStatus.textContent = "No catalogue preview loaded.";
+});
 
 function setControls(next: FlightControls): void {
   controls = next;
@@ -224,7 +396,9 @@ function selectSpacecraft(id: SpacecraftId): void {
   disposeObject(activeSpacecraft.root);
   activeSpacecraft = createSpacecraft(id);
   mainEngineExhaust = createMainEngineExhaust(activeSpacecraft.root);
-  simulation = new FixedStepFlightSimulation(SPACECRAFT_CONFIGS[id]);
+  simulation = new FixedStepFlightSimulation(
+    SPACECRAFT_CONFIGS[id], initialEarthOrbitState(SPACECRAFT_CONFIGS[id]), EARTH_GRAVITY_SOURCES
+  );
   controls = {
     throttle: 0,
     translation: { x: 0, y: 0, z: 0 },
@@ -350,10 +524,44 @@ function renderTelemetry(state: FlightState): void {
     ), "YXZ"
   );
   const degrees = 180 / Math.PI;
+  const radiusM = magnitude(state.positionM);
+  const altitudeM = radiusM - EARTH_EQUATORIAL_RADIUS_M;
+  const orbit = elementsFromState({ positionM: state.positionM, velocityMps: state.velocityMps,
+    frame: { referenceFrame: "Earth-centred inertial (ECI), J2000-aligned axes", timeScale: "TDB" } }, EARTH_GM_M3_S2);
+  const periapsisM = orbit.semiMajorAxisM === null ? orbit.semiLatusRectumM / (1 + orbit.eccentricity) : orbit.semiMajorAxisM * (1 - orbit.eccentricity);
+  const apoapsisM = orbit.conicType === "elliptic" && orbit.semiMajorAxisM !== null
+    ? orbit.semiMajorAxisM * (1 + orbit.eccentricity) : Number.NaN;
+  const inclinationDeg = orbit.inclinationRad * 180 / Math.PI;
   speedValue.textContent = format(speed, 2) + " m/s";
   accelerationValue.textContent = format(acceleration, 3) + " m/s²";
   positionValue.textContent = format(state.positionM.x, 1) + ", " +
     format(state.positionM.y, 1) + ", " + format(state.positionM.z, 1) + " m";
+  const cartesianState = { positionM: state.positionM, velocityMps: state.velocityMps,
+    frame: { referenceFrame: "Earth-centred inertial (ECI), J2000-aligned axes", timeScale: "TDB" } as const };
+  const safetyWarnings = [
+    ...evaluateOrbitalSafety(cartesianState, EARTH_GM_M3_S2, EARTH_MEAN_RADIUS_M),
+    ...(state.environment ? evaluateAtmosphericFlightSafety(cartesianState, EARTH_GM_M3_S2,
+      state.environment.dragAccelerationMps2, state.environment.stagnationHeatFluxWm2) : []),
+    ...(state.environment && state.environment.aerodynamicRegime === null ? [{
+      code: "AERODYNAMIC_MODEL_OUTSIDE_DOMAIN", severity: "information" as const,
+      message: "Atmosphere is modelled, but no validated Shuttle coefficient fit covers this Mach/AoA/Kn state; aerodynamic forces are not applied."
+    }] : [])
+  ];
+  requireElement<HTMLElement>("#flight-warning").textContent = safetyWarnings.length > 0
+    ? safetyWarnings.map((warning) => warning.severity.toUpperCase() + " · " + warning.message).join(" | ")
+    : "NO CURRENTLY MODELLED ORBITAL OR ATMOSPHERIC WARNING";
+  requireElement<HTMLElement>("#altitude-value").textContent = format(altitudeM / 1000, 2) + " km";
+  requireElement<HTMLElement>("#periapsis-value").textContent = format(periapsisM / 1000, 2) + " km";
+  requireElement<HTMLElement>("#apoapsis-value").textContent = Number.isFinite(apoapsisM) ? format(apoapsisM / 1000, 2) + " km" : "UNBOUND";
+  requireElement<HTMLElement>("#inclination-value").textContent = format(inclinationDeg, 3) + "°";
+  requireElement<HTMLElement>("#eccentricity-value").textContent = format(orbit.eccentricity, 6);
+  const environment = state.environment;
+  requireElement<HTMLElement>("#atmos-density-value").textContent = environment ? environment.densityKgM3.toExponential(2)+" kg/m³" : "OUTSIDE MODEL";
+  requireElement<HTMLElement>("#atmos-pressure-value").textContent = environment ? environment.pressurePa.toExponential(2)+" Pa" : "—";
+  requireElement<HTMLElement>("#atmos-temp-value").textContent = environment ? format(environment.temperatureK,1)+" K" : "—";
+  requireElement<HTMLElement>("#mach-value").textContent = environment ? format(environment.machNumber,2) : "—";
+  requireElement<HTMLElement>("#heat-flux-value").textContent = environment?.stagnationHeatFluxWm2 !== null && environment?.stagnationHeatFluxWm2 !== undefined
+    ? format(environment.stagnationHeatFluxWm2/1e4,2)+" W/cm²" : "NOT MODELLED";
   attitudeValue.textContent = format(euler.z * degrees, 1) + "° / " +
     format(euler.x * degrees, 1) + "° / " + format(euler.y * degrees, 1) + "°";
   propellantValue.textContent = format(state.propellantKg, 1) + " kg";
@@ -381,22 +589,92 @@ function renderTelemetry(state: FlightState): void {
       "RCS " + format(state.rcsForceN, 1) + " N",
       "FUEL " + format(state.propellantKg, 1) + " kg",
       propulsionStatus.textContent
+    ]},
+    { title: "ATMOSPHERE / AEROTHERMAL", lines: [
+      environment ? "DENSITY " + environment.densityKgM3.toExponential(2) + " kg/m3" : "DENSITY NOT MODELLED",
+      environment ? "MACH " + format(environment.machNumber,2) + " · AoA " + format(environment.angleOfAttackDeg,1) + " deg" : "OUTSIDE ATMOSPHERE MODEL",
+      environment?.stagnationHeatFluxWm2 !== null && environment?.stagnationHeatFluxWm2 !== undefined
+        ? "STAGNATION HEAT " + format(environment.stagnationHeatFluxWm2/1e4,2) + " W/cm2" : "HEAT FLUX NOT MODELLED"
     ]}
   ]);
 }
 
-status.textContent = "6DOF FLIGHT COMPUTER ONLINE · GRAVITY MODEL PENDING";
+status.textContent = "EARTH-CENTRED INERTIAL · NEWTONIAN EARTH GRAVITY · 120 HZ";
+const performanceHud = requireElement<HTMLElement>("#performance-value");
+const benchmarkBootMs = performance.now();
+const benchmarkFrames: { atMs:number; frameMs:number }[] = [];
+let benchmarkStartMs = 0;
+let benchmarkLastUpdateMs = 0;
+let benchmarkMinRollingFps = Number.POSITIVE_INFINITY;
+let benchmarkMaxRollingP95Ms = 0;
+let benchmarkCompleted = false;
+function recordFrameBenchmark(frameDeltaMs:number):void {
+  const now = performance.now();
+  if (benchmarkCompleted) return;
+  if (benchmarkStartMs === 0) {
+    const warmupElapsedMs = now - benchmarkBootMs;
+    if (warmupElapsedMs < 30_000) {
+      performanceHud.textContent = "PERF WARM-UP · " + Math.ceil((30_000 - warmupElapsedMs) / 1000) + " s";
+      return;
+    }
+    benchmarkStartMs = now;
+    performanceHud.textContent = "PERF MEASUREMENT STARTED · 5 MIN";
+  }
+  if (!Number.isFinite(frameDeltaMs) || frameDeltaMs <= 0) return;
+  benchmarkFrames.push({ atMs: now, frameMs: frameDeltaMs });
+  while (benchmarkFrames.length > 0) {
+    const firstSample = benchmarkFrames[0];
+    if (!firstSample || firstSample.atMs >= now - 5_000) break;
+    benchmarkFrames.shift();
+  }
+  if (now - benchmarkLastUpdateMs >= 1_000 && benchmarkFrames.length > 1) {
+    const firstSample = benchmarkFrames[0];
+    if (firstSample && now - firstSample.atMs >= 4_500) {
+      const frameTimes = benchmarkFrames.map((sample) => sample.frameMs);
+      const averageFps = frameTimes.length * 1000 / frameTimes.reduce((sum, value) => sum + value, 0);
+      const sortedFrameTimes = [...frameTimes].sort((a, b) => a - b);
+      const p95Index = Math.min(sortedFrameTimes.length - 1, Math.ceil(sortedFrameTimes.length * 0.95) - 1);
+      const p95FrameMs = sortedFrameTimes[p95Index] ?? 0;
+      benchmarkMinRollingFps = Math.min(benchmarkMinRollingFps, averageFps);
+      benchmarkMaxRollingP95Ms = Math.max(benchmarkMaxRollingP95Ms, p95FrameMs);
+      performanceHud.textContent = "5 s AVG " + averageFps.toFixed(1) + " FPS · P95 " + p95FrameMs.toFixed(1) + " ms";
+    }
+    benchmarkLastUpdateMs = now;
+  }
+  if (now - benchmarkStartMs >= 300_000) {
+    const passed = benchmarkMinRollingFps >= 30 && benchmarkMaxRollingP95Ms <= 33.3;
+    performanceHud.textContent = "5-MIN " + (passed ? "PASS" : "FAIL") +
+      " · MIN 5 s AVG " + (Number.isFinite(benchmarkMinRollingFps) ? benchmarkMinRollingFps.toFixed(1) : "N/A") +
+      " FPS · MAX P95 " + benchmarkMaxRollingP95Ms.toFixed(1) + " ms";
+    console.info("SOLAR_EXPLORER_5MIN_PERF", JSON.stringify({
+      warmupMs: 30_000, measurementMs: 300_000,
+      minRollingFiveSecondAverageFps: benchmarkMinRollingFps,
+      maxRollingFiveSecondP95FrameMs: benchmarkMaxRollingP95Ms,
+      pass: passed
+    }));
+    benchmarkCompleted = true;
+  }
+}
 const clock = new THREE.Clock();
 let telemetryAccumulatorS = 0;
 function animate(): void {
   requestAnimationFrame(animate);
-  const frameDeltaS = Math.min(clock.getDelta(), 0.25);
+  const rawFrameDeltaS = clock.getDelta();
+  recordFrameBenchmark(rawFrameDeltaS * 1000);
+  const frameDeltaS = Math.min(rawFrameDeltaS, 0.25);
   simulation.advance(frameDeltaS);
   const displayState = interpolateFlightState(
     simulation.previousState, simulation.currentState, simulation.interpolationAlpha
   );
   applyFlightState(displayState);
-  earth.rotation.y += frameDeltaS * 0.035;
+  if (activeCatalogueVisualGroup) {
+    const previewOffset = new THREE.Vector3(0, 7, -20).applyQuaternion(activeSpacecraft.root.quaternion);
+    activeCatalogueVisualGroup.position.copy(activeSpacecraft.root.position).add(previewOffset);
+  }
+  // rotation.y is the local spin axis after the globe's rotation.x = PI/2 pole alignment.
+  // This is presentation-only; the ECI physics frame is never rotated.
+  earth.rotation.y += frameDeltaS * EARTH_ROTATION_RATE_RAD_S;
+  earthClouds.rotation.y += frameDeltaS * EARTH_ROTATION_RATE_RAD_S;
   stars.rotation.y += frameDeltaS * 0.00035;
   cameraController.update(activeSpacecraft.root);
   telemetryAccumulatorS += frameDeltaS;
