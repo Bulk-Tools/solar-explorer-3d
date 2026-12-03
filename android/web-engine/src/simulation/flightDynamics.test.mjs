@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {FIXED_PHYSICS_STEP_S,FixedStepFlightSimulation,SPACECRAFT_CONFIGS,createInitialFlightState,magnitude,quaternionNormalize,stepFlight} from "./flightDynamics.ts";
+import {FIXED_PHYSICS_STEP_S,FixedStepFlightSimulation,SPACECRAFT_CONFIGS,createInitialFlightState,magnitude,quaternionNormalize,rotateBodyVectorToWorld,stepFlight} from "./flightDynamics.ts";
 import {MAIN_ENGINE_BELL_POSITIONS} from "../spacecraft/mainEngineLayout.ts";
 import {EARTH_GRAVITY_BODY,accelerationFromBody} from "./gravity.ts";
 import {usStandardAtmosphere,spaceShuttleEntryAxialDragCoefficient,spaceShuttleEntryNormalForceCoefficient,spaceShuttleEntryDragCoefficient} from "./earthAtmosphere.ts";
@@ -187,4 +187,14 @@ test("flight step propagates cached gravity positions from the shared ephemeris 
  assert.ok(Math.abs(state.accelerationMps2.x-expected.x)<1e-12);
  assert.ok(Math.abs(state.accelerationMps2.y-expected.y)<1e-12);
  assert.ok(Math.abs(state.accelerationMps2.z-expected.z)<1e-12);
+});
+
+
+test("physical yaw rotates the spacecraft forward axis without a render animation",()=>{
+ const initial=createInitialFlightState(config);
+ const state=stepFlight(initial,{...neutral,rotation:{x:0,y:1,z:0}},config,.2);
+ const forward=rotateBodyVectorToWorld(state.orientation,{x:0,y:0,z:-1});
+ assert.ok(Math.abs(forward.x)>1e-4,"yaw torque must change the inertial heading");
+ assert.ok(Math.abs(forward.z+1)>1e-4,"yaw torque must rotate the forward axis away from its initial heading");
+ assert.ok(state.angularVelocityRadPerSec.y>0,"positive yaw input must produce positive body-Y angular velocity");
 });

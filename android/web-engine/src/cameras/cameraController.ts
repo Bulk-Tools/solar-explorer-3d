@@ -101,7 +101,11 @@ export class CameraController {
     const inverseScale = 1 / Math.max(visualScale, 1e-6);
     const lookTarget = spacecraft.localToWorld(new THREE.Vector3(0, -1.35, -0.8).multiplyScalar(inverseScale));
     this.camera.position.copy(spacecraft.localToWorld(offset.multiplyScalar(inverseScale)));
-    this.camera.up.set(0, 1, 0);
+    // Chase and inspection frames inherit the physical spacecraft attitude.
+    // This makes yaw rotate the view direction and roll bank the horizon; no visual-only turn is added.
+    this.camera.up.set(0, 1, 0).applyQuaternion(
+      spacecraft.getWorldQuaternion(new THREE.Quaternion())
+    ).normalize();
     this.camera.lookAt(lookTarget);
   }
 
