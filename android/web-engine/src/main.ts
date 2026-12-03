@@ -109,18 +109,53 @@ const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({
 }));
 scene.add(stars);
 
+function createProceduralEarthTexture(): THREE.CanvasTexture {
+  // Deterministic illustrative map, not observed NASA PDS imagery.
+  const canvas=document.createElement("canvas");canvas.width=1024;canvas.height=512;
+  const ctx=canvas.getContext("2d");
+  if(!ctx)throw new Error("Canvas 2D context unavailable for Earth texture.");
+  const ocean=ctx.createLinearGradient(0,0,0,512);
+  ocean.addColorStop(0,"#174e7c");ocean.addColorStop(.5,"#0d3d6d");ocean.addColorStop(1,"#082b4d");
+  ctx.fillStyle=ocean;ctx.fillRect(0,0,1024,512);
+  const continents:number[][][]=[
+   [[80,85],[115,60],[155,65],[185,90],[210,100],[225,130],[205,150],[190,180],[170,205],[160,245],[140,270],[125,240],[115,205],[95,180],[82,145]],
+   [[185,260],[220,275],[245,310],[255,350],[240,395],[220,430],[205,405],[195,365],[180,330],[170,295]],
+   [[280,80],[330,60],[380,70],[420,85],[460,80],[500,95],[540,90],[585,110],[620,130],[650,145],[680,135],[720,150],[750,170],[780,165],[805,190],[790,220],[755,225],[730,210],[700,230],[670,220],[650,245],[620,235],[600,210],[570,220],[545,205],[520,215],[500,190],[470,180],[450,155],[420,160],[400,140],[370,150],[345,130],[320,140],[300,120]],
+   [[460,190],[490,210],[510,250],[505,290],[485,330],[465,360],[445,330],[435,290],[440,250]],
+   [[720,300],[755,290],[790,305],[820,330],[810,355],[780,370],[750,355],[730,330]],
+   [[850,70],[890,65],[915,90],[900,120],[870,115]]
+  ];
+  for(const polygon of continents){ctx.beginPath();polygon.forEach(([x,y],i)=>i===0?ctx.moveTo(x,y):ctx.lineTo(x,y));
+   ctx.closePath();ctx.fillStyle="#477c58";ctx.fill();ctx.strokeStyle="#91a575";ctx.lineWidth=2;ctx.stroke();}
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=THREE.RepeatWrapping;return texture;
+}
+function createProceduralCloudTexture(): THREE.CanvasTexture {
+  // Deterministic cloud-like bands, deliberately not an observed weather map.
+  const canvas=document.createElement("canvas");canvas.width=1024;canvas.height=512;
+  const ctx=canvas.getContext("2d");
+  if(!ctx)throw new Error("Canvas 2D context unavailable for cloud texture.");
+  let state=0x4c10a7;
+  const next=():number=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};
+  for(let i=0;i<420;i++){const x=next()*1024,y=next()*512,w=18+next()*65,h=2+next()*8;
+   ctx.beginPath();ctx.ellipse(x,y,w,h,next()*.5,0,Math.PI*2);
+   ctx.fillStyle="rgba(235,245,255,"+(0.035+next()*.12)+")";ctx.fill();}
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=THREE.RepeatWrapping;return texture;
+}
 const earth = new THREE.Mesh(
-  new THREE.SphereGeometry(8, 48, 32),
-  new THREE.MeshStandardMaterial({ color: 0x1c5f9c, roughness: 0.92, metalness: 0.02 })
+  new THREE.SphereGeometry(8, 64, 48),
+  new THREE.MeshStandardMaterial({ map:createProceduralEarthTexture(), roughness:0.94, metalness:0.01 })
 );
 earth.position.set(0, 0, 0);
 earth.rotation.x = Math.PI / 2; // align the rendered globe pole with the ECI +Z axis
 scene.add(earth);
+const earthClouds=new THREE.Mesh(
+  new THREE.SphereGeometry(8.055,48,32),
+  new THREE.MeshBasicMaterial({map:createProceduralCloudTexture(),transparent:true,opacity:0.72,depthWrite:false})
+);
+earthClouds.position.copy(earth.position);earthClouds.rotation.x=Math.PI/2;scene.add(earthClouds);
 earth.add(new THREE.Mesh(
   new THREE.SphereGeometry(8.18, 48, 32),
-  new THREE.MeshBasicMaterial({
-    color: 0x398bd2, transparent: true, opacity: 0.12, side: THREE.BackSide
-  })
+  new THREE.MeshBasicMaterial({color:0x398bd2,transparent:true,opacity:0.12,side:THREE.BackSide})
 ));
 
 function disposeObject(root: THREE.Object3D): void {
