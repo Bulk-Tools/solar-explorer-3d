@@ -24,7 +24,7 @@ object HorizonsVectorParser {
         require(apiSignatureVersion.isNotBlank()) { "Horizons API signature version is required." }
         require(targetId.isNotBlank() && centerId.isNotBlank()) { "Horizons target and center IDs are required." }
         require(resultText.contains("\$\$SOE") && resultText.contains("\$\$EOE")) {
-            "Horizons result is missing the $$SOE/$$EOE data delimiters."
+            "Horizons result is missing the \$\$SOE/\$\$EOE data delimiters."
         }
 
         val targetLabel = metadataValue(resultText, "Target body name")
