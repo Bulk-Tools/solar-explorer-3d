@@ -50,6 +50,7 @@ object HorizonsVectorParser {
         var epoch: Double? = null
         var stateValues: DoubleArray? = null
         var sigmaValues: DoubleArray? = null
+        val namedComponents = mutableMapOf<String, Double>()
 
         fun flushRow() {
             val currentEpoch = epoch ?: return
@@ -57,6 +58,7 @@ object HorizonsVectorParser {
                 ?: throw IllegalArgumentException("Missing state-vector row at TDB JD $currentEpoch.")
             require(values.size == 6) { "A state vector must contain six components." }
             val sigmas = sigmaValues
+            require(sigmas == null || sigmas.size == 6) { "A state uncertainty row must contain six components." }
             rows += EphemerisStateVector(
                 targetId = targetId,
                 centerId = centerId,
@@ -78,6 +80,7 @@ object HorizonsVectorParser {
             epoch = null
             stateValues = null
             sigmaValues = null
+            namedComponents.clear()
         }
 
         for (line in dataBlock.lineSequence()) {
@@ -96,13 +99,13 @@ object HorizonsVectorParser {
                 sigmaValues = numberPattern.findAll(trimmed.substringAfter(':'))
                     .map { it.value.toDouble() }.toList().toDoubleArray()
             } else {
-                val components = componentPattern.findAll(trimmed).associate {
-                    it.groupValues[1] to it.groupValues[2].toDouble()
+                componentPattern.findAll(trimmed).forEach {
+                    namedComponents[it.groupValues[1]] = it.groupValues[2].toDouble()
                 }
-                if (listOf("X", "Y", "Z", "VX", "VY", "VZ").all(components::containsKey)) {
+                if (listOf("X", "Y", "Z", "VX", "VY", "VZ").all(namedComponents::containsKey)) {
                     stateValues = doubleArrayOf(
-                        components.getValue("X"), components.getValue("Y"), components.getValue("Z"),
-                        components.getValue("VX"), components.getValue("VY"), components.getValue("VZ")
+                        namedComponents.getValue("X"), namedComponents.getValue("Y"), namedComponents.getValue("Z"),
+                        namedComponents.getValue("VX"), namedComponents.getValue("VY"), namedComponents.getValue("VZ")
                     )
                 }
             }
