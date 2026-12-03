@@ -24,9 +24,27 @@
 
 - Native Android: lifecycle, WebView, local database, storage and platform APIs.
 - Web engine: 3D scene, camera, visual objects and cockpit presentation.
+- Spacecraft visuals: \`src/spacecraft/spacecraftFactory.ts\` builds the historical
+  Space Shuttle-inspired orbiter and the separate fictional Deep Space Shuttle.
+- Camera suite: \`src/cameras/cameraController.ts\` owns cockpit, chase,
+  inspection, free-exploration and surface-view camera transforms and gestures.
 - Simulation: authoritative physical state and deterministic fixed-step updates.
 - Astronomy: source-controlled ephemerides, frames, time scales and provenance.
 - Data: versioned local catalogue and downloaded asset metadata.
+
+## Camera and cockpit contract
+
+Camera changes are presentation-only and do not mutate spacecraft state.
+The camera controller consumes a Three.js spacecraft transform and computes
+camera poses independently of any future physics integration.
+
+Cockpit geometry and instrument screens are visual assets. Until the flight
+computer and telemetry milestones are implemented, screens explicitly show
+that simulation data is inactive. No speed, altitude, fuel, temperature or
+radiation values are fabricated.
+
+The surface camera is a camera mode only; it does not imply that terrain,
+landing or surface physics already exist.
 
 ## Coordinate and unit policy
 
@@ -36,9 +54,11 @@
 - Reference frames and epochs must accompany astronomical state vectors.
 - Camera changes must not mutate physical state.
 
-## Current visual limitation
+## Current visual limitations
 
-The initial shuttle and Earth are explicitly visual placeholders. They are not
-engineering-grade models, terrain data or scientifically validated ephemerides.
-The current scene is an application/rendering foundation, not a completed
-spaceflight simulator.
+The two spacecraft are procedural visual models built from Three.js geometry.
+The historical orbiter is inspired by the NASA Space Shuttle configuration;
+the Deep Space Shuttle is explicitly fictional. These are not CAD-accurate
+engineering models, certified spacecraft geometry or validated flight systems.
+Earth and its atmosphere remain visual placeholders. No flight dynamics or
+real-time telemetry is implemented in this milestone.

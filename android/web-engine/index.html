@@ -7,20 +7,76 @@
   <meta name="description" content="Solar Explorer 3D spacecraft simulator" />
   <title>Solar Explorer 3D</title>
   <style>
-    :root { color-scheme: dark; font-family: Inter, Roboto, Arial, sans-serif; }
+    :root {
+      color-scheme: dark;
+      font-family: Inter, Roboto, Arial, sans-serif;
+      --panel: rgba(5, 17, 31, .9);
+      --line: rgba(95, 170, 205, .4);
+      --text: #e5f3ff;
+      --muted: #91aabd;
+      --accent: #72d8ff;
+    }
     * { box-sizing: border-box; }
-    html, body, #app { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #030712; }
+    html, body, #app {
+      width: 100%; height: 100%; margin: 0; overflow: hidden;
+      background: #030712;
+    }
     canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-    .hud { position: fixed; inset: 0; pointer-events: none; color: #e5f3ff; }
-    .topbar { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
-    .brand { font-size: 11px; letter-spacing: .2em; color: #8edfff; font-weight: 700; }
-    .status { margin-top: 5px; font-size: 10px; color: #a5b4c8; letter-spacing: .12em; }
-    .telemetry { text-align: right; font: 10px/1.7 ui-monospace, monospace; color: #b8d6e8; }
-    .bottom { position: absolute; left: 14px; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 10px; pointer-events: auto; }
-    button { min-height: 42px; border: 1px solid #28506b; border-radius: 8px; padding: 0 15px; color: #dff6ff; background: rgba(7, 22, 39, .88); font-size: 11px; letter-spacing: .08em; font-weight: 700; }
-    button.active { border-color: #62d6ff; background: rgba(15, 75, 105, .9); }
-    .hint { position: absolute; left: 16px; bottom: 76px; font-size: 10px; color: #7893a8; }
-    .error { position: absolute; inset: 35% 10% auto; text-align: center; color: #ffb4b4; font-size: 13px; }
+    .hud { position: fixed; inset: 0; pointer-events: none; color: var(--text); }
+    .topbar {
+      position: absolute; top: max(13px, env(safe-area-inset-top));
+      left: 14px; right: 14px; display: flex; justify-content: space-between;
+      gap: 10px; align-items: flex-start;
+    }
+    .brand { font-size: 10px; letter-spacing: .2em; color: #8edfff; font-weight: 800; }
+    .status { margin-top: 5px; font-size: 9px; color: #a5b4c8; letter-spacing: .1em; }
+    .telemetry {
+      max-width: 48%; text-align: right; font: 9px/1.65 ui-monospace, monospace;
+      color: #b8d6e8; text-shadow: 0 1px 4px #000;
+    }
+    .telemetry span { color: #8edfff; }
+    .hint {
+      position: absolute; left: 14px; bottom: 124px; font-size: 9px;
+      letter-spacing: .08em; color: #8aa5b9; text-shadow: 0 1px 4px #000;
+    }
+    .dock {
+      position: absolute; left: 9px; right: 9px;
+      bottom: max(9px, env(safe-area-inset-bottom));
+      display: grid; gap: 7px; pointer-events: auto;
+      padding: 9px; border: 1px solid var(--line); border-radius: 12px;
+      background: var(--panel); backdrop-filter: blur(12px);
+    }
+    .dock-label {
+      font-size: 8px; letter-spacing: .17em; color: var(--muted);
+      font-weight: 800; margin: 0 2px 1px;
+    }
+    .button-row {
+      display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+      padding-bottom: 1px;
+    }
+    .button-row::-webkit-scrollbar { display: none; }
+    button {
+      flex: 1 0 auto; min-width: 68px; min-height: 36px;
+      border: 1px solid #28506b; border-radius: 7px; padding: 0 9px;
+      color: #dff6ff; background: rgba(7, 22, 39, .96);
+      font-size: 9px; letter-spacing: .06em; font-weight: 800;
+      white-space: nowrap;
+    }
+    button.active {
+      border-color: var(--accent); color: #fff;
+      background: rgba(15, 75, 105, .96);
+      box-shadow: inset 0 0 0 1px rgba(114, 216, 255, .18);
+    }
+    button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .error {
+      position: absolute; inset: 35% 10% auto; text-align: center;
+      color: #ffb4b4; font-size: 13px;
+    }
+    @media (min-width: 700px) {
+      .dock { left: 50%; right: auto; width: min(680px, calc(100% - 28px)); transform: translateX(-50%); }
+      button { min-height: 40px; font-size: 10px; }
+      .hint { bottom: 145px; }
+    }
   </style>
 </head>
 <body>
@@ -29,18 +85,29 @@
     <div class="topbar">
       <div>
         <div class="brand">SOLAR EXPLORER 3D</div>
-        <div class="status" id="system-status">INITIALISING FLIGHT SYSTEMS</div>
+        <div class="status" id="system-status">INITIALISING SPACECRAFT SYSTEMS</div>
       </div>
       <div class="telemetry">
-        <div>MISSION: DEEP SPACE TEST</div>
-        <div>MODE: <span id="camera-label">EXTERNAL</span></div>
-        <div>RENDER: WEBGL 2</div>
+        <div>CRAFT: <span id="spacecraft-label">DEEP SPACE SHUTTLE</span></div>
+        <div>CAMERA: <span id="camera-label">CHASE</span></div>
+        <div>FLIGHT DATA: <span>NOT ACTIVE · MILESTONE 3</span></div>
       </div>
     </div>
-    <div class="hint">VISUAL FOUNDATION · PHYSICS SYSTEM NOT YET ENGAGED</div>
-    <div class="bottom">
-      <button id="external-camera" class="active" type="button">EXTERNAL VIEW</button>
-      <button id="cockpit-camera" type="button">COCKPIT VIEW</button>
+    <div class="hint">DRAG TO ORBIT IN INSPECTION / FREE / SURFACE · PINCH OR SCROLL TO ZOOM</div>
+    <div class="dock">
+      <div class="dock-label">SPACECRAFT CONFIGURATION</div>
+      <div class="button-row" role="group" aria-label="Select spacecraft">
+        <button type="button" data-spacecraft-id="space-shuttle" aria-pressed="false">SPACE SHUTTLE</button>
+        <button type="button" data-spacecraft-id="deep-space-shuttle" class="active" aria-pressed="true">DEEP SPACE SHUTTLE</button>
+      </div>
+      <div class="dock-label">CAMERA SYSTEM</div>
+      <div class="button-row" role="group" aria-label="Select camera mode">
+        <button type="button" data-camera-mode="cockpit" aria-pressed="false">COCKPIT</button>
+        <button type="button" data-camera-mode="chase" class="active" aria-pressed="true">CHASE</button>
+        <button type="button" data-camera-mode="inspection" aria-pressed="false">INSPECT</button>
+        <button type="button" data-camera-mode="free" aria-pressed="false">FREE</button>
+        <button type="button" data-camera-mode="surface" aria-pressed="false">SURFACE</button>
+      </div>
     </div>
   </div>
   <script type="module" src="/src/main.ts"></script>
