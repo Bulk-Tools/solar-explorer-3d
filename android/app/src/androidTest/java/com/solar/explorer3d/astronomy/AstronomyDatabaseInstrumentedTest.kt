@@ -76,7 +76,7 @@ class AstronomyDatabaseInstrumentedTest {
 
         val expectedTargets = listOf(
             "10", "199", "299", "399", "499", "599",
-            "699", "799", "899", "301", "1"
+            "699", "799", "899", "301", "1;"
         )
         for (target in expectedTargets) {
             val states = repository.loadCachedStates(
@@ -89,7 +89,7 @@ class AstronomyDatabaseInstrumentedTest {
         }
 
         val ceres = repository.loadCachedStates(
-            "1", "0", contract.starterEpochTdbJd, contract.starterEpochTdbJd
+            "1;", "0", contract.starterEpochTdbJd, contract.starterEpochTdbJd
         ).single()
         assertEquals(-3.567415782840579E11, ceres.xM, 1e-3)
         assertEquals(-6_233.327664979062, ceres.vxMps, 1e-9)
