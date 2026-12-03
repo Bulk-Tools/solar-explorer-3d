@@ -15,9 +15,13 @@ class MainActivitySmokeTest {
     fun activityLaunchesAndCreatesLocalWebView() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                val webView = activity.findViewWithTag<WebView>("solar-explorer-webview")
+                val webView = activity.window.decorView
+                    .findViewWithTag<WebView>("solar-explorer-webview")
                 assertNotNull("The local rendering WebView must be present.", webView)
-                assertTrue("The WebView must be visible.", webView.visibility == android.view.View.VISIBLE)
+                assertTrue(
+                    "The WebView must be visible.",
+                    webView.visibility == android.view.View.VISIBLE
+                )
             }
         }
     }
