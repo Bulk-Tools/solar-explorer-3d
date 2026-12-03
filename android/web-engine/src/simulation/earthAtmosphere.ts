@@ -86,7 +86,7 @@ export function usStandardAtmosphere(geopotentialAltitudeM:number):AtmosphericSt
     const speedOfSound=Math.sqrt(gamma*specificGasConstant*temperature);
     const geometricAltitude=lower.geometricAltitudeM+(upper.geometricAltitudeM-lower.geometricAltitudeM)*fraction;
     return{geopotentialAltitudeM,geometricAltitudeM:geometricAltitude,temperatureK:temperature,pressurePa:pressure,
-      densityKgM3:density,meanFreePathM,speedOfSoundMps:speedOfSound};
+      densityKgM3:density,meanFreePathM:meanFreePath,speedOfSoundMps:speedOfSound};
   }
   let layer=LAYERS[0];
   for(const candidate of LAYERS){if(candidate.baseAltitudeM<=geopotentialAltitudeM)layer=candidate;else break;}
