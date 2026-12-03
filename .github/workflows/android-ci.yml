@@ -94,8 +94,7 @@ jobs:
             adb shell dumpsys meminfo com.solar.explorer3d > test-results/adb/memory.txt
             adb logcat -d -v time > test-results/adb/logcat.txt
 
-            cd android
-            ./gradlew connectedDebugAndroidTest
+            cd android && ./gradlew connectedDebugAndroidTest
 
       - name: Collect Gradle reports
         if: always()
