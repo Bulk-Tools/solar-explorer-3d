@@ -1,0 +1,186 @@
+# Solar Explorer 3D — Android CI
+# Adapted from the starter workflow ChatGPT supplied in the project chat
+# (share 6b1109db, 3 Dec 2026) for the real repo Bulk-Tools/solar-explorer-3d.
+# Application ID: com.solar.explorer3d. Gradle project: android/, module app.
+# - Unit tests run first, on every push/PR.
+# - The emulator (API 35, x86_64) runs ONLY for instrumented tests.
+# - The release job signs the release APK with the repo secrets
+#   RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS,
+#   RELEASE_KEY_PASSWORD (secret NAMES only — no values in this file).
+# NOTE: CI only goes green once the Android project exists in android/.
+# Step 3 only adds the workflow; the code lands in a later step.
+
+name: Solar Explorer 3D - Android CI
+
+on:
+  push:
+    branches: [main, "feature/**", "muse/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and Android emulator test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK and run unit tests
+        working-directory: android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew clean testDebugUnitTest assembleDebug
+
+      - name: Prepare diagnostic folders
+        if: always()
+        run: |
+          mkdir -p test-results/adb
+          mkdir -p test-results/screenshots
+          mkdir -p test-results/reports
+
+      - name: Enable KVM
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+              | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          else
+            echo "KVM is unavailable on this runner."
+          fi
+
+      - name: Run Android emulator tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 600
+          disable-animations: true
+          emulator-options: >-
+            -no-window
+            -no-audio
+            -no-boot-anim
+            -no-snapshot
+          script: |
+            set +e
+
+            mkdir -p test-results/adb
+            mkdir -p test-results/screenshots
+
+            adb devices
+            adb shell getprop ro.build.version.sdk \
+              > test-results/adb/android-api.txt
+
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            INSTALL_STATUS=$?
+
+            if [ "$INSTALL_STATUS" -eq 0 ]; then
+              adb shell monkey -p com.solar.explorer3d 1
+              sleep 20
+
+              adb shell screencap -p /sdcard/solar-explorer.png
+              adb pull /sdcard/solar-explorer.png \
+                test-results/screenshots/initial-launch.png
+
+              adb shell dumpsys gfxinfo com.solar.explorer3d \
+                > test-results/adb/gfxinfo.txt
+
+              adb shell dumpsys meminfo com.solar.explorer3d \
+                > test-results/adb/memory.txt
+            fi
+
+            adb logcat -d -v time \
+              > test-results/adb/logcat.txt
+
+            cd android
+            ./gradlew connectedDebugAndroidTest
+            TEST_STATUS=$?
+
+            cd ..
+            exit "$TEST_STATUS"
+
+      - name: Collect Gradle reports
+        if: always()
+        run: |
+          mkdir -p test-results/reports
+          cp -r android/app/build/reports \
+            test-results/reports/gradle 2>/dev/null || true
+          cp -r android/app/build/outputs/androidTest-results \
+            test-results/reports/instrumentation 2>/dev/null || true
+
+      - name: Upload APK and test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solar-explorer-ci-${{ github.run_number }}
+          path: |
+            android/app/build/outputs/apk/debug/
+            android/app/build/outputs/androidTest-results/
+            android/app/build/reports/
+            test-results/
+          retention-days: 7
+          if-no-files-found: warn
+
+  sign-release:
+    name: Sign release APK
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' && secrets.RELEASE_KEYSTORE_BASE64 != ''
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode release keystore
+        run: |
+          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "$GITHUB_WORKSPACE/release.keystore"
+
+      - name: Build and sign release APK
+        working-directory: android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleRelease \
+            -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/release.keystore" \
+            -Pandroid.injected.signing.store.password="${{ secrets.RELEASE_KEYSTORE_PASSWORD }}" \
+            -Pandroid.injected.signing.key.alias="${{ secrets.RELEASE_KEY_ALIAS }}" \
+            -Pandroid.injected.signing.key.password="${{ secrets.RELEASE_KEY_PASSWORD }}"
+
+      - name: Upload signed release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: solar-explorer-release-${{ github.run_number }}
+          path: android/app/build/outputs/apk/release/
+          retention-days: 7
+          if-no-files-found: error

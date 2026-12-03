@@ -1,0 +1,199 @@
+# Muse — Autonomous Repair (Solar Explorer 3D)
+# ---------------------------------------------------------------------------
+# THIS WORKFLOW WILL NOT RUN until the META_API_KEY repository secret exists.
+# META_API_KEY is a Meta Model API key for `muse exec` in CI. It is NOT covered
+# by a Muse subscription: it is pay-as-you-go (Muse Spark 1.3: $1.25 per 1M
+# input tokens, $4.25 per 1M output; roughly $0.20-$2 per repair attempt) with
+# NO free tier and NO spend cap. Decision 3 Dec 2026: this workflow stays OFF
+# until Saud agrees to pay. Do not add the secret without his yes.
+# ---------------------------------------------------------------------------
+# - Manual dispatch only. Repairs feature/* and muse/* branches only, NEVER main.
+# - Maximum 3 auto-repair attempts per task (NOT 10). Pass attempt 1, 2 or 3
+#   when dispatching; the workflow refuses attempt 4 and above.
+# - Human approval is still required for merges to main and for releases.
+
+name: Muse - Autonomous Repair
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Trusted development branch to repair
+        required: true
+        type: string
+      failed_run_id:
+        description: GitHub Actions run ID containing failure evidence
+        required: true
+        type: string
+      attempt:
+        description: Auto-repair attempt number for this task (1-3)
+        required: true
+        default: "1"
+        type: number
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check META_API_KEY secret exists
+        env:
+          META_API_KEY: ${{ secrets.META_API_KEY }}
+        run: |
+          if [ -z "$META_API_KEY" ]; then
+            echo "META_API_KEY secret is not set. This workflow cannot run."
+            echo "It is a paid Meta Model API key — see the comment at the top of this file."
+            exit 1
+          fi
+
+      - name: Enforce max 3 auto-repair attempts
+        env:
+          ATTEMPT: ${{ inputs.attempt }}
+        run: |
+          if [ "$ATTEMPT" -gt 3 ]; then
+            echo "Maximum 3 auto-repair attempts per task. Attempt $ATTEMPT refused."
+            exit 1
+          fi
+
+      - name: Validate target branch
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          if [ "$BRANCH" = "main" ]; then
+            echo "Muse cannot directly repair main."
+            exit 1
+          fi
+
+          if ! [[ "$BRANCH" =~ ^(feature|muse)/[a-zA-Z0-9._/-]+$ ]]; then
+            echo "Only feature/* and muse/* branches are allowed."
+            exit 1
+          fi
+
+      - name: Checkout trusted development branch
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.branch }}
+          persist-credentials: true
+
+      - name: Download failed CI evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.failed_run_id }}
+        run: |
+          mkdir -p .repair-evidence
+          gh run download "$RUN_ID" \
+            --repo "$GITHUB_REPOSITORY" \
+            --dir .repair-evidence || true
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Muse Code
+        run: |
+          curl -fsSL https://dev.meta.ai/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          muse --version
+
+      - name: Run Muse repair
+        env:
+          META_API_KEY: ${{ secrets.META_API_KEY }}
+        run: |
+          cat > repair-task.md <<'EOF'
+          You are the autonomous repair engineer for Solar Explorer 3D.
+
+          Read the project engineering rules and all available failure
+          evidence under .repair-evidence.
+
+          Identify the actual root cause before changing code.
+
+          Rules:
+          - Preserve the existing architecture and project decisions.
+          - Do not delete, skip or weaken tests.
+          - Do not change physics reference values or tolerances just
+            to make tests pass.
+          - Do not hide exceptions, warnings or WebGL failures.
+          - Do not replace real functionality with fake success results.
+          - Do not change application ID, signing configuration or
+            release versioning without explicit approval.
+          - Do not introduce paid testing services.
+          - Do not edit unrelated modules.
+          - If the failure is infrastructure-related, report it rather
+            than making an unjustified application-code change.
+
+          Make the smallest correct repair.
+
+          Run available static checks and unit tests.
+
+          Explain:
+          1. Root cause.
+          2. Files changed.
+          3. Repair made.
+          4. Tests executed and their results.
+          5. Remaining problems.
+
+          Stop if the correct repair requires an architectural decision
+          or a change to an approved scientific assumption.
+          EOF
+
+          muse exec \
+            --disable-approval \
+            --max-model-steps 30 \
+            --prompt-file repair-task.md
+
+      - name: Verify changes
+        working-directory: android
+        run: |
+          ./gradlew testDebugUnitTest assembleDebug
+
+      - name: Enable KVM
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+              | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          fi
+
+      - name: Verify repair in emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 600
+          script: |
+            cd android
+            ./gradlew connectedDebugAndroidTest
+
+      - name: Check patch quality
+        run: |
+          git diff --check
+          git status --short
+
+      - name: Commit verified repair
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          if git diff --quiet; then
+            echo "No source changes to commit."
+            exit 0
+          fi
+
+          git config user.name "Muse Repair Agent"
+          git config user.email "muse-repair-agent@users.noreply.github.com"
+
+          git add .
+          git commit -m "fix: automated Muse repair"
+          git push origin "HEAD:$BRANCH"
