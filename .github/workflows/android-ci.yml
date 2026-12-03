@@ -38,6 +38,10 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Run deterministic flight simulation tests
+        working-directory: android/web-engine
+        run: npm test
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 

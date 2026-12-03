@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {FixedStepFlightSimulation,SPACECRAFT_CONFIGS,createInitialFlightState,magnitude,quaternionNormalize,stepFlight} from "./flightDynamics.ts";
+import {MAIN_ENGINE_BELL_POSITIONS} from "../spacecraft/mainEngineLayout.ts";
+const config=SPACECRAFT_CONFIGS["deep-space-shuttle"];
+const neutral={throttle:0,translation:{x:0,y:0,z:0},rotation:{x:0,y:0,z:0}};
+test("main thrust accelerates along body -Z",()=>{
+ const s=stepFlight(createInitialFlightState(config),{...neutral,throttle:1},config,.01);
+ assert.ok(s.velocityMps.z<0);assert.ok(s.accelerationMps2.z<0);assert.ok(s.mainThrustN>0);
+});
+test("RCS translates along all three body axes",()=>{
+ const s=stepFlight(createInitialFlightState(config),{...neutral,translation:{x:1,y:-1,z:1}},config,.01);
+ assert.ok(s.accelerationMps2.x>0);assert.ok(s.accelerationMps2.y<0);assert.ok(s.accelerationMps2.z>0);
+});
+test("roll pitch yaw produce angular motion and normalized quaternion",()=>{
+ const s=stepFlight(createInitialFlightState(config),{...neutral,rotation:{x:1,y:-1,z:.5}},config,.02);
+ assert.ok(magnitude(s.angularVelocityRadPerSec)>0);
+ const q=s.orientation;assert.ok(Math.abs(Math.hypot(q.w,q.x,q.y,q.z)-1)<1e-12);
+});
+test("propellant consumption reduces mass without crossing dry mass",()=>{
+ const initial=createInitialFlightState(config),s=stepFlight(initial,{...neutral,throttle:1},config,.1);
+ assert.ok(s.propellantKg<initial.propellantKg);assert.ok(s.massKg<initial.massKg);
+ assert.ok(s.massKg>=config.dryMassKg);
+});
+test("empty tank produces no thrust or RCS output",()=>{
+ const initial={...createInitialFlightState(config),propellantKg:0,massKg:config.dryMassKg};
+ const s=stepFlight(initial,{throttle:1,translation:{x:1,y:0,z:0},rotation:{x:0,y:1,z:0}},config,.01);
+ assert.equal(s.mainThrustN,0);assert.equal(s.rcsForceN,0);
+ assert.deepEqual(s.controlTorqueNm,{x:0,y:0,z:0});
+});
+test("unforced inertial motion preserves velocity",()=>{
+ const initial={...createInitialFlightState(config),velocityMps:{x:12,y:-3,z:4}};
+ const s=stepFlight(initial,neutral,config,.1);
+ assert.deepEqual(s.velocityMps,initial.velocityMps);
+ assert.ok(Math.abs(s.positionM.x-1.2)<1e-12);
+});
+test("fixed-step simulation is deterministic for identical controls",()=>{
+ const a=new FixedStepFlightSimulation(config),b=new FixedStepFlightSimulation(config);
+ const controls={throttle:.63,translation:{x:.2,y:-.1,z:.3},rotation:{x:.15,y:.08,z:-.12}};
+ a.setControls(controls);b.setControls(controls);
+ for(let i=0;i<240;i++){a.advance(1/120);b.advance(1/120);}
+ assert.deepEqual(a.currentState,b.currentState);assert.ok(Math.abs(a.currentState.simulationTimeS-2)<1e-12);
+});
+test("different render frame partitions produce identical fixed-step state",()=>{
+ const a=new FixedStepFlightSimulation(config),b=new FixedStepFlightSimulation(config);
+ a.setControls({...neutral,throttle:.4});b.setControls({...neutral,throttle:.4});
+ for(let i=0;i<120;i++)a.advance(1/120);
+ for(let i=0;i<60;i++)b.advance(1/60);
+ assert.deepEqual(a.currentState,b.currentState);
+});
+test("invalid timestep and zero quaternion are rejected",()=>{
+ assert.throws(()=>stepFlight(createInitialFlightState(config),neutral,config,0));
+ assert.throws(()=>quaternionNormalize({w:0,x:0,y:0,z:0}));
+});
+
+test("historical orbiter dry mass uses the 78000 kg empty-mass estimate",()=>{
+ const orbiter=SPACECRAFT_CONFIGS["space-shuttle"];
+ assert.equal(orbiter.dryMassKg,78000);
+ assert.equal(orbiter.parameterStatus,"SIMULATOR ESTIMATES · NOT FLIGHT-CERTIFIED");
+});
+
+test("orbiter model defines three triangular main-engine bell positions",()=>{
+ assert.equal(MAIN_ENGINE_BELL_POSITIONS.length,3);
+ assert.deepEqual(MAIN_ENGINE_BELL_POSITIONS.map(({x,y})=>({x,y})),[
+  {x:-0.28,y:-0.08},{x:0,y:0.22},{x:0.28,y:-0.08}
+ ]);
+ assert.ok(MAIN_ENGINE_BELL_POSITIONS.every(position=>position.z===1.92));
+});
