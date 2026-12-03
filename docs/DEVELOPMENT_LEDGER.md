@@ -78,8 +78,11 @@
 ## Milestone 3 follow-up corrections
 
 - Corrected HUD attitude display order to roll / pitch / yaw (Euler Z / X / Y), matching the cockpit instruments.
-- Added two additive-blended main-engine flame and glow visuals at the modeled engine bells. Exhaust visibility, length and intensity are driven only by simulated main-engine thrust; zero thrust hides the exhaust.
+- Added additive-blended main-engine flame and glow visuals at all three modeled engine bells. The three bells and exhaust assemblies share one triangular engine-position definition; all three respond together to simulated main thrust, and zero thrust hides all exhaust.
 - Window blur now resets throttle, translation and rotation; the slider and percentage label are synchronized to zero.
 - Updated historical Space Shuttle Orbiter dry mass to 78,000 kg and retained the simulator-estimate / not-flight-certified label.
 - Added a regression test for the Orbiter dry mass and parameter-status label.
 - Follow-up CI and Muse review: pending.
+
+- Added a regression test asserting the three main-engine bell positions form the intended triangular layout.
+- Three-engine visual correction: pending CI and Muse review.

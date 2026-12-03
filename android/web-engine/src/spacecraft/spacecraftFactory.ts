@@ -201,6 +201,12 @@ function createCockpitInterior(id: SpacecraftId, instrumentScreens: Array<{ canv
   return interior;
 }
 
+export const MAIN_ENGINE_BELL_POSITIONS = [
+  { x: -0.28, y: -0.08, z: 1.92 },
+  { x: 0, y: 0.22, z: 1.92 },
+  { x: 0.28, y: -0.08, z: 1.92 }
+] as const;
+
 function createOrbiter(id: SpacecraftId): THREE.Group {
   const root = new THREE.Group();
   const hull = sharedHull(id === "space-shuttle" ? 0xd6dce1 : 0xb9c8d5);
@@ -247,9 +253,6 @@ function createOrbiter(id: SpacecraftId): THREE.Group {
     oms.position.set(side * 0.48, 0.22, 1.22);
     root.add(oms);
 
-    addCylinder(root, 0.19, 0.24, 0.48,
-      new THREE.Vector3(side * 0.28, -0.08, 1.92), darkMaterial, 20);
-
     const wheel = new THREE.Mesh(
       new THREE.CylinderGeometry(0.16, 0.16, 0.12, 16),
       darkMaterial
@@ -259,6 +262,12 @@ function createOrbiter(id: SpacecraftId): THREE.Group {
     root.add(wheel);
     addStrut(root, new THREE.Vector3(side * 0.52, -0.34, 0.78),
       new THREE.Vector3(side * 0.55, -0.7, 0.78), 0.045, accent);
+  }
+
+  for (const enginePosition of MAIN_ENGINE_BELL_POSITIONS) {
+    addCylinder(root, 0.19, 0.24, 0.48,
+      new THREE.Vector3(enginePosition.x, enginePosition.y, enginePosition.z),
+      darkMaterial, 20);
   }
 
   for (const side of [-1, 1]) {

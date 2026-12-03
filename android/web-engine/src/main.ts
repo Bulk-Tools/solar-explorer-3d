@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { CAMERA_MODES, CameraController, type CameraMode } from "./cameras/cameraController";
-import { createSpacecraft, updateSpacecraftDisplays, type SpacecraftId, type SpacecraftVisual } from "./spacecraft/spacecraftFactory";
+import { createSpacecraft, MAIN_ENGINE_BELL_POSITIONS, updateSpacecraftDisplays, type SpacecraftId, type SpacecraftVisual } from "./spacecraft/spacecraftFactory";
 import {
   FixedStepFlightSimulation,
   SPACECRAFT_CONFIGS,
@@ -133,9 +133,9 @@ interface MainExhaustVisual {
 
 function createMainEngineExhaust(parent: THREE.Group): MainExhaustVisual[] {
   const visuals: MainExhaustVisual[] = [];
-  for (const side of [-1, 1]) {
+  for (const enginePosition of MAIN_ENGINE_BELL_POSITIONS) {
     const group = new THREE.Group();
-    group.position.set(side * 0.28, -0.08, 2.12);
+    group.position.set(enginePosition.x, enginePosition.y, enginePosition.z + 0.2);
     const outerMaterial = new THREE.MeshBasicMaterial({
       color: 0xff6a22, transparent: true, opacity: 0.72,
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide

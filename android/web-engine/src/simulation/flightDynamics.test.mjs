@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {FixedStepFlightSimulation,SPACECRAFT_CONFIGS,createInitialFlightState,magnitude,quaternionNormalize,stepFlight} from "./flightDynamics.ts";
+import {MAIN_ENGINE_BELL_POSITIONS} from "../spacecraft/spacecraftFactory.ts";
 const config=SPACECRAFT_CONFIGS["deep-space-shuttle"];
 const neutral={throttle:0,translation:{x:0,y:0,z:0},rotation:{x:0,y:0,z:0}};
 test("main thrust accelerates along body -Z",()=>{
@@ -56,4 +57,12 @@ test("historical orbiter dry mass uses the 78000 kg empty-mass estimate",()=>{
  const orbiter=SPACECRAFT_CONFIGS["space-shuttle"];
  assert.equal(orbiter.dryMassKg,78000);
  assert.equal(orbiter.parameterStatus,"SIMULATOR ESTIMATES · NOT FLIGHT-CERTIFIED");
+});
+
+test("orbiter model defines three triangular main-engine bell positions",()=>{
+ assert.equal(MAIN_ENGINE_BELL_POSITIONS.length,3);
+ assert.deepEqual(MAIN_ENGINE_BELL_POSITIONS.map(({x,y})=>({x,y})),[
+  {x:-0.28,y:-0.08},{x:0,y:0.22},{x:0.28,y:-0.08}
+ ]);
+ assert.ok(MAIN_ENGINE_BELL_POSITIONS.every(position=>position.z===1.92));
 });
