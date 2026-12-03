@@ -1,11 +1,11 @@
 import * as THREE from "three";
-
-type CameraMode = "external" | "cockpit";
+import { CAMERA_MODES, CameraController, type CameraMode } from "./cameras/cameraController";
+import { createSpacecraft, type SpacecraftId, type SpacecraftVisual } from "./spacecraft/spacecraftFactory";
 
 function requireElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
   if (element === null) {
-    throw new Error(`Required Solar Explorer element not found: ${selector}`);
+    throw new Error("Required Solar Explorer element not found: " + selector);
   }
   return element;
 }
@@ -13,8 +13,17 @@ function requireElement<T extends Element>(selector: string): T {
 const app = requireElement<HTMLDivElement>("#app");
 const status = requireElement<HTMLDivElement>("#system-status");
 const cameraLabel = requireElement<HTMLSpanElement>("#camera-label");
-const externalButton = requireElement<HTMLButtonElement>("#external-camera");
-const cockpitButton = requireElement<HTMLButtonElement>("#cockpit-camera");
+const spacecraftLabel = requireElement<HTMLSpanElement>("#spacecraft-label");
+const cameraButtons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>("[data-camera-mode]")
+);
+const spacecraftButtons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>("[data-spacecraft-id]")
+);
+
+if (cameraButtons.length !== CAMERA_MODES.length || spacecraftButtons.length !== 2) {
+  throw new Error("The spacecraft selector and five camera controls must be present.");
+}
 
 let renderer: THREE.WebGLRenderer;
 try {
@@ -38,27 +47,40 @@ app.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x030712);
 
-const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.05, 2500);
-scene.add(new THREE.HemisphereLight(0x9bcfff, 0x101827, 1.35));
-const keyLight = new THREE.DirectionalLight(0xffffff, 2.4);
+const camera = new THREE.PerspectiveCamera(
+  62, window.innerWidth / window.innerHeight, 0.05, 3200
+);
+scene.add(new THREE.HemisphereLight(0x9bcfff, 0x101827, 1.25));
+const keyLight = new THREE.DirectionalLight(0xffffff, 2.3);
 keyLight.position.set(-8, 5, 7);
 scene.add(keyLight);
+const rimLight = new THREE.PointLight(0x3b9bcb, 18, 65, 2);
+rimLight.position.set(5, 2, 4);
+scene.add(rimLight);
 
-const starPositions = new Float32Array(2400 * 3);
-for (let i = 0; i < 2400; i += 1) {
-  const radius = 500 + Math.random() * 1200;
-  const theta = Math.random() * Math.PI * 2;
-  const z = Math.random() * 2 - 1;
-  const ring = Math.sqrt(1 - z * z);
+let seed = 0x51a7;
+function random(): number {
+  seed = (seed * 1664525 + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+
+const starPositions = new Float32Array(2600 * 3);
+for (let i = 0; i < 2600; i += 1) {
+  const radius = 500 + random() * 1200;
+  const theta = random() * Math.PI * 2;
+  const vertical = random() * 2 - 1;
+  const ring = Math.sqrt(1 - vertical * vertical);
   starPositions[i * 3] = radius * ring * Math.cos(theta);
-  starPositions[i * 3 + 1] = radius * z;
+  starPositions[i * 3 + 1] = radius * vertical;
   starPositions[i * 3 + 2] = radius * ring * Math.sin(theta);
 }
 const starGeometry = new THREE.BufferGeometry();
 starGeometry.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
-scene.add(new THREE.Points(starGeometry, new THREE.PointsMaterial({
-  color: 0xd8edff, size: 1.4, sizeAttenuation: false
-})));
+const stars = new THREE.Points(
+  starGeometry,
+  new THREE.PointsMaterial({ color: 0xd8edff, size: 1.35, sizeAttenuation: false })
+);
+scene.add(stars);
 
 const earth = new THREE.Mesh(
   new THREE.SphereGeometry(8, 48, 32),
@@ -66,96 +88,100 @@ const earth = new THREE.Mesh(
 );
 earth.position.set(-16, -4, -42);
 scene.add(earth);
-earth.add(new THREE.Mesh(
+const atmosphere = new THREE.Mesh(
   new THREE.SphereGeometry(8.18, 48, 32),
   new THREE.MeshBasicMaterial({
     color: 0x398bd2, transparent: true, opacity: 0.12, side: THREE.BackSide
   })
-));
+);
+earth.add(atmosphere);
 
-function createShuttlePlaceholder(): THREE.Group {
-  const shuttle = new THREE.Group();
-  const hull = new THREE.MeshStandardMaterial({ color: 0xc8d0d8, metalness: 0.48, roughness: 0.42 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x26384b, metalness: 0.55, roughness: 0.38 });
-  const glass = new THREE.MeshStandardMaterial({
-    color: 0x173c58, metalness: 0.65, roughness: 0.18, emissive: 0x071a2a
+function disposeObject(root: THREE.Object3D): void {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  root.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (mesh.geometry) geometries.add(mesh.geometry);
+    if (Array.isArray(mesh.material)) {
+      mesh.material.forEach((material) => materials.add(material));
+    } else if (mesh.material) {
+      materials.add(mesh.material);
+    }
   });
-
-  const fuselage = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 3.4, 8, 16), hull);
-  fuselage.rotation.x = Math.PI / 2;
-  fuselage.position.z = -0.1;
-  shuttle.add(fuselage);
-
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.35, 24), hull);
-  nose.rotation.x = -Math.PI / 2;
-  nose.position.z = -2.55;
-  shuttle.add(nose);
-
-  const wingGeometry = new THREE.BufferGeometry();
-  wingGeometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array([
-    0.25, 0, 0.45, 4.2, 0, 1.8, 0.55, 0, -1.65,
-    -0.25, 0, 0.45, -4.2, 0, 1.8, -0.55, 0, -1.65
-  ]), 3));
-  wingGeometry.setIndex([0, 1, 2, 3, 5, 4]);
-  wingGeometry.computeVertexNormals();
-  const wings = new THREE.Mesh(wingGeometry, hull);
-  wings.material.side = THREE.DoubleSide;
-  shuttle.add(wings);
-
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1, 1.5), dark);
-  tail.position.set(0, 0.48, 1.1);
-  shuttle.add(tail);
-
-  const cockpit = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.28, 0.42), glass);
-  cockpit.position.set(0, 0.36, -1.65);
-  shuttle.add(cockpit);
-
-  for (let i = -1; i <= 1; i += 1) {
-    const engine = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.48, 16), dark);
-    engine.rotation.x = Math.PI / 2;
-    engine.position.set(i * 0.28, -0.08, 1.9);
-    shuttle.add(engine);
-  }
-  return shuttle;
+  geometries.forEach((geometry) => geometry.dispose());
+  materials.forEach((material) => {
+    const candidate = material as THREE.Material & { map?: THREE.Texture | null };
+    candidate.map?.dispose();
+    material.dispose();
+  });
 }
 
-const spacecraft = createShuttlePlaceholder();
-scene.add(spacecraft);
+let activeSpacecraft: SpacecraftVisual = createSpacecraft("deep-space-shuttle");
+scene.add(activeSpacecraft.root);
 
-let cameraMode: CameraMode = "external";
+const cameraController = new CameraController(camera, renderer.domElement);
 
 function setCameraMode(mode: CameraMode): void {
-  cameraMode = mode;
-  cameraLabel.textContent = mode.toUpperCase();
-  externalButton.classList.toggle("active", mode === "external");
-  cockpitButton.classList.toggle("active", mode === "cockpit");
-
-  if (mode === "external") {
-    camera.position.set(0, 4.5, 11);
-    camera.lookAt(spacecraft.position);
-  } else {
-    camera.position.set(0, 0.34, -1.05);
-    camera.lookAt(0, 0.22, -24);
-  }
+  cameraController.setMode(mode);
+  activeSpacecraft.root.children.forEach((child) => {
+    const isCockpitInterior = child === activeSpacecraft.cockpitInterior;
+    child.visible = mode === "cockpit" ? isCockpitInterior : !isCockpitInterior;
+  });
+  const selected = CAMERA_MODES.find((item) => item.id === mode);
+  cameraLabel.textContent = selected ? selected.label : mode.toUpperCase();
+  cameraButtons.forEach((button) => {
+    const active = button.dataset.cameraMode === mode;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
 }
 
-externalButton.addEventListener("click", () => setCameraMode("external"));
-cockpitButton.addEventListener("click", () => setCameraMode("cockpit"));
-setCameraMode("external");
+function selectSpacecraft(id: SpacecraftId): void {
+  if (activeSpacecraft.id === id) return;
+  scene.remove(activeSpacecraft.root);
+  disposeObject(activeSpacecraft.root);
+  activeSpacecraft = createSpacecraft(id);
+  scene.add(activeSpacecraft.root);
+  spacecraftLabel.textContent = activeSpacecraft.displayName;
+  spacecraftButtons.forEach((button) => {
+    const active = button.dataset.spacecraftId === id;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  setCameraMode(cameraController.currentMode);
+}
 
-status.textContent = "VISUAL SYSTEMS ONLINE · DEEP SPACE SHUTTLE";
+cameraButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    const mode = button.dataset.cameraMode as CameraMode | undefined;
+    if (mode && CAMERA_MODES.some((item) => item.id === mode)) setCameraMode(mode);
+  });
+});
+
+spacecraftButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    const id = button.dataset.spacecraftId as SpacecraftId | undefined;
+    if (id === "space-shuttle" || id === "deep-space-shuttle") selectSpacecraft(id);
+  });
+});
+
+spacecraftLabel.textContent = activeSpacecraft.displayName;
+spacecraftButtons.forEach((button) => {
+  const active = button.dataset.spacecraftId === activeSpacecraft.id;
+  button.classList.toggle("active", active);
+  button.setAttribute("aria-pressed", String(active));
+});
+setCameraMode("chase");
+
+status.textContent = "SPACECRAFT VISUAL SYSTEMS ONLINE";
 const clock = new THREE.Clock();
 
 function animate(): void {
   requestAnimationFrame(animate);
   const delta = Math.min(clock.getDelta(), 0.05);
   earth.rotation.y += delta * 0.035;
-  spacecraft.rotation.y = Math.sin(clock.elapsedTime * 0.12) * 0.025;
-
-  if (cameraMode === "external") {
-    camera.position.x = Math.sin(clock.elapsedTime * 0.08) * 0.45;
-    camera.lookAt(spacecraft.position);
-  }
+  stars.rotation.y += delta * 0.00035;
+  cameraController.update(activeSpacecraft.root);
   renderer.render(scene, camera);
 }
 animate();
