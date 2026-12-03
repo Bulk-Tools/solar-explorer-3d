@@ -436,7 +436,8 @@ function animate(): void {
     simulation.previousState, simulation.currentState, simulation.interpolationAlpha
   );
   applyFlightState(displayState);
-  earth.rotation.y += frameDeltaS * 0.035;
+  earth.rotation.z += frameDeltaS * EARTH_ROTATION_RATE_RAD_S;
+  earthClouds.rotation.z += frameDeltaS * EARTH_ROTATION_RATE_RAD_S;
   stars.rotation.y += frameDeltaS * 0.00035;
   cameraController.update(activeSpacecraft.root);
   telemetryAccumulatorS += frameDeltaS;
