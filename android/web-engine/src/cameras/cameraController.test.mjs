@@ -16,7 +16,7 @@ test("free camera offset stays in world frame when spacecraft rolls and pitches"
 
   controller.update(spacecraft);
 
-  const expectedOffset = new THREE.Vector3(0, Math.sin(0.12) * 10 + 2, 10);
+  const expectedOffset = new THREE.Vector3(0, Math.sin(0.12) * 10 + 2, Math.cos(0.12) * 10);
   const expectedPosition = new THREE.Vector3(12, -4, 27).add(expectedOffset);
   assert.ok(camera.position.distanceTo(expectedPosition) < 1e-10,
     "free camera position must use world position plus unrotated yaw/pitch/distance offset");
