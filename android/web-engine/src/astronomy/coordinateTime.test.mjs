@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseAstronomySnapshot } from "./coordinateTime.ts";
+import { loadAstronomySnapshotSafely, parseAstronomySnapshot } from "./coordinateTime.ts";
 const contract = {
   referenceFrame:"ICRF", referenceFrameDescription:"ICRF aligned with J2000", timeScale:"TDB",
   positionUnit:"m", velocityUnit:"m/s", j2000EpochTdbJd:2451545,
@@ -21,4 +21,17 @@ test("flight display rejects coordinate frame, time scale and epoch mismatches",
  assert.throws(()=>parseAstronomySnapshot(JSON.stringify({...payload,referenceFrame:"ECLIPJ2000"}),contract));
  assert.throws(()=>parseAstronomySnapshot(JSON.stringify({...payload,timeScale:"UTC"}),contract));
  assert.throws(()=>parseAstronomySnapshot(JSON.stringify({...payload,epochTdbJd:2451545}),contract));
+});
+
+test("a throwing astronomy contract load leaves the flight app bootstrap usable", async () => {
+ let errorReported = false;
+ const snapshot = await loadAstronomySnapshotSafely(
+  async () => { throw new Error("contract asset unavailable"); },
+  () => { throw new Error("snapshot reader must not run after contract load fails"); },
+  (error) => { errorReported = error instanceof Error && error.message === "contract asset unavailable"; }
+ );
+ // null selects main.ts's existing Earth-only gravity fallback; importantly,
+ // the optional astronomy bootstrap resolves instead of rejecting app startup.
+ assert.equal(snapshot, null);
+ assert.equal(errorReported, true);
 });

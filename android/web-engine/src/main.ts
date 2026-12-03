@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { loadAstronomyCoordinateContract, readAstronomySnapshot, type AstronomyEphemerisSnapshot } from "./astronomy/coordinateTime.ts";
+import { loadAstronomyCoordinateContract, loadAstronomySnapshotSafely, readAstronomySnapshot, type AstronomyEphemerisSnapshot } from "./astronomy/coordinateTime.ts";
 import { CELESTIAL_VISUALS } from "./catalogue/catalogueVisuals.ts";
 import { LazyCelestialBodyLoader } from "./catalogue/lazyCelestialBodyLoader.ts";
 import { CAMERA_MODES, CameraController, type CameraMode } from "./cameras/cameraController";
@@ -21,16 +21,11 @@ import { ASTRONOMICAL_UNIT_M, EARTH_MEAN_RADIUS_M, EARTH_EQUATORIAL_RADIUS_M, EA
 
 // Load the bundled ICRF/TDB contract defensively. A missing or invalid optional
 // astronomy payload must not prevent the core Earth-orbit simulator from starting.
-let astronomyCoordinateContract: Awaited<ReturnType<typeof loadAstronomyCoordinateContract>> | null = null;
-let astronomySnapshot: AstronomyEphemerisSnapshot | null = null;
-try {
-  astronomyCoordinateContract = await loadAstronomyCoordinateContract();
-  astronomySnapshot = readAstronomySnapshot(astronomyCoordinateContract);
-} catch (error) {
-  console.warn("Astronomy contract or seeded ephemeris unavailable; using the safe fallback.", error);
-  astronomyCoordinateContract = null;
-  astronomySnapshot = null;
-}
+const astronomySnapshot = await loadAstronomySnapshotSafely(
+  loadAstronomyCoordinateContract,
+  readAstronomySnapshot,
+  (error) => console.warn("Astronomy contract or seeded ephemeris unavailable; using the safe fallback.", error)
+);
 
 // Earth radius maps to the globe 8 render units; spacecraft geometry remains presentation-scaled.
 const METRES_TO_SCENE_UNITS = 8 / EARTH_EQUATORIAL_RADIUS_M;

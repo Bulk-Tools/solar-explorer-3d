@@ -35,6 +35,25 @@ function nonEmptyString(value: unknown, field: string): string {
   if (typeof value !== "string" || value.length === 0) throw new TypeError("Astronomy field " + field + " must be a non-empty string.");
   return value;
 }
+
+/**
+ * Optional ephemeris bootstrap must never prevent the core flight simulator
+ * from starting. On failure, callers receive null and can use their safe
+ * local fallback (Earth-only gravity).
+ */
+export async function loadAstronomySnapshotSafely(
+  loadContract: () => Promise<AstronomyCoordinateContract>,
+  readSnapshot: (contract: AstronomyCoordinateContract) => AstronomyEphemerisSnapshot | null,
+  onError: (error: unknown) => void = () => {}
+): Promise<AstronomyEphemerisSnapshot | null> {
+  try {
+    return readSnapshot(await loadContract());
+  } catch (error) {
+    onError(error);
+    return null;
+  }
+}
+
 export async function loadAstronomyCoordinateContract(): Promise<AstronomyCoordinateContract> {
   const response = await fetch("./astronomy-coordinate-contract.json", { cache: "no-store" });
   if (!response.ok) throw new Error("Unable to load the bundled astronomy coordinate contract.");
