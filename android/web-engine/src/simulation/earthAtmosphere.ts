@@ -28,7 +28,7 @@ const LAYERS:readonly Layer[]=[
  {baseAltitudeM:47000,baseTemperatureK:270.65,lapseRateKPerM:0,basePressurePa:110.9063},
  {baseAltitudeM:51000,baseTemperatureK:270.65,lapseRateKPerM:-0.0028,basePressurePa:66.93887},
  {baseAltitudeM:71000,baseTemperatureK:214.65,lapseRateKPerM:-0.002,basePressurePa:3.956420},
- {baseAltitudeM:84852,baseTemperatureK:186.946,lapseRateKPerM:0,basePressurePa:0.3734}
+ {baseAltitudeM:84852,baseTemperatureK:186.8673,lapseRateKPerM:0,basePressurePa:0.3734}
 ];
 
 interface UpperAtmosphereAnchor {
