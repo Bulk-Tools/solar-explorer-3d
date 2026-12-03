@@ -62,7 +62,7 @@ class AstronomyDatabaseInstrumentedTest {
 
  
     @Test
-    fun firstRunSeedsVerifiedIcrfTdbHorizonsStatesForSunEarthMoonAndCeres() {
+    fun firstRunSeedsVerifiedIcrfTdbHorizonsStatesForAllElevenBodies() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.deleteDatabase(SolarExplorerDatabase.DATABASE_NAME)
         val helper = SolarExplorerDatabase(context)
@@ -71,17 +71,29 @@ class AstronomyDatabaseInstrumentedTest {
         assertEquals("ICRF", contract.referenceFrame)
         assertEquals("TDB", contract.timeScale)
         assertEquals(2451544.5, contract.starterEpochTdbJd, 0.0)
-        assertEquals(4, AstronomyStarterEphemerisSeed.seedIfMissing(repository, contract))
+        assertEquals(11, AstronomyStarterEphemerisSeed.seedIfMissing(repository, contract))
         assertEquals(0, AstronomyStarterEphemerisSeed.seedIfMissing(repository, contract))
-        val ceres = repository.loadCachedStates("1;", "0", contract.starterEpochTdbJd, contract.starterEpochTdbJd).single()
+
+        val expectedTargets = listOf(
+            "10", "199", "299", "399", "499", "599",
+            "699", "799", "899", "301", "1"
+        )
+        for (target in expectedTargets) {
+            val states = repository.loadCachedStates(
+                target, "0", contract.starterEpochTdbJd, contract.starterEpochTdbJd
+            )
+            assertEquals("Expected exactly one cached state for target $target", 1, states.size)
+            val state = states.single()
+            assertEquals("ICRF", state.referenceFrame)
+            assertEquals(2451544.5, state.epochTdbJd, 0.0)
+        }
+
+        val ceres = repository.loadCachedStates(
+            "1", "0", contract.starterEpochTdbJd, contract.starterEpochTdbJd
+        ).single()
         assertEquals(-3.567415782840579E11, ceres.xM, 1e-3)
         assertEquals(-6_233.327664979062, ceres.vxMps, 1e-9)
         assertTrue((ceres.sigmaXM ?: 0.0) > 0.0)
-        for (target in listOf("10", "399", "301")) {
-            val state = repository.loadCachedStates(target, "0", contract.starterEpochTdbJd, contract.starterEpochTdbJd).single()
-            assertEquals("ICRF", state.referenceFrame)
-            assertEquals(contract.starterEpochTdbJd, state.epochTdbJd, 0.0)
-        }
         helper.close()
         context.deleteDatabase(SolarExplorerDatabase.DATABASE_NAME)
     }
