@@ -92,8 +92,7 @@ export function parseAstronomySnapshot(json: string, contract: AstronomyCoordina
       vxMps: finiteNumber(body.vxMps, "vxMps"), vyMps: finiteNumber(body.vyMps, "vyMps"), vzMps: finiteNumber(body.vzMps, "vzMps")
     };
   });
-  const ids = new Set(bodies.map((body) => body.targetId));
-  if (!["10", "399", "301", "1;"].every((id) => ids.has(id))) throw new Error("Offline seed is missing Sun, Earth, Moon or Ceres.");
+  if (bodies.length === 0) throw new Error("Offline ephemeris snapshot contains no state vectors.");
   return { referenceFrame: "ICRF", timeScale: "TDB", positionUnit: "m", velocityUnit: "m/s", epochTdbJd, origin: "0", bodies };
 }
 export function readAstronomySnapshot(contract: AstronomyCoordinateContract): AstronomyEphemerisSnapshot | null {

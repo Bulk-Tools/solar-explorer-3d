@@ -35,3 +35,27 @@ test("a throwing astronomy contract load leaves the flight app bootstrap usable"
  assert.equal(snapshot, null);
  assert.equal(errorReported, true);
 });
+
+test("JPL offline snapshot retains optional catalogue gravity metadata for planetary targets", () => {
+ const planetaryBodies = [...bodies,
+  {targetId:"499",name:"Mars",xM:2.069269460321208E11,yM:-1.219184698380205E9,zM:-6.139494632257340E9,
+   vxMps:1304.308855632342,vyMps:23906.50106001589,vzMps:10930.24811104263,
+   gravitationalParameterM3PerS2:4.282837362e13,semiMajorAxisM:2.2794382e11,parentId:"10"}
+ ];
+ const parsed = parseAstronomySnapshot(JSON.stringify({
+  referenceFrame:"ICRF",timeScale:"TDB",positionUnit:"m",velocityUnit:"m/s",
+  epochTdbJd:2451544.5,origin:"0",bodies:planetaryBodies
+ }),contract);
+ const mars = parsed.bodies.find((body)=>body.targetId==="499");
+ assert.equal(mars?.gravitationalParameterM3PerS2,4.282837362e13);
+ assert.equal(mars?.semiMajorAxisM,2.2794382e11);
+ assert.equal(mars?.parentId,"10");
+});
+test("partial ephemeris snapshots remain parseable so present bodies are not discarded", () => {
+ const partial = parseAstronomySnapshot(JSON.stringify({
+  referenceFrame:"ICRF",timeScale:"TDB",positionUnit:"m",velocityUnit:"m/s",
+  epochTdbJd:2451544.5,origin:"0",bodies:[bodies[1]]
+ }),contract);
+ assert.equal(partial.bodies.length,1);
+ assert.equal(partial.bodies[0]?.targetId,"399");
+});

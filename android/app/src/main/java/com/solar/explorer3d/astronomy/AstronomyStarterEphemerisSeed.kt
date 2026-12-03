@@ -64,6 +64,35 @@ object AstronomyStarterEphemerisSeed {
             doubleArrayOf(-6.233327664979062, -1.704981500839871E1, -6.754348910295995),
             doubleArrayOf(2.53772260E-2, 6.32808934E-2, 3.43270991E-2),
             doubleArrayOf(3.37376432E-9, 1.96618780E-9, 3.11420644E-9))
+
+        seed("199", "199", "Mercury", "2026-12-03T14:40:41Z", "Horizons API 1.2; DE441",
+            "Horizons reports n.a. for all state-vector uncertainties; unavailable, not zero.",
+            doubleArrayOf(-2.212073002393702E7, -5.993321460302638E7, -2.975713842901041E7),
+            doubleArrayOf(3.666229234452722E1, -9.549854543525855, -8.901591130537810))
+        seed("299", "299", "Venus", "2026-12-03T14:40:39Z", "Horizons API 1.2; DE441",
+            "Horizons reports n.a. for all state-vector uncertainties; unavailable, not zero.",
+            doubleArrayOf(-1.085736592234813E8, -5.934249792799806E6, 4.174010383955446E6),
+            doubleArrayOf(8.984650886248794E-1, -3.205808890678684E1, -1.447875503186537E1))
+        seed("499", "499", "Mars", "2026-12-03T14:40:40Z", "Horizons API 1.2; MAR099 / DE441",
+            "Horizons reports n.a. for all state-vector uncertainties; unavailable, not zero.",
+            doubleArrayOf(2.069269460321208E8, -1.219184698380205E6, -6.139494632257340E6),
+            doubleArrayOf(1.304308855632342, 2.390650106001589E1, 1.093024811104263E1))
+        seed("599", "599", "Jupiter", "2026-12-03T14:40:39Z", "Horizons API 1.2; JUP365 / DE441",
+            "Horizons reports n.a. for all state-vector uncertainties; unavailable, not zero.",
+            doubleArrayOf(5.978410555886381E8, 4.085507105274620E8, 1.605595400908382E8),
+            doubleArrayOf(-7.892632213479861, 1.017832784645481E1, 4.555093249823005))
+        seed("699", "699", "Saturn", "2026-12-03T14:40:39Z", "Horizons API 1.2; SAT441 / DE441",
+            "Horizons reports n.a. for all state-vector uncertainties; unavailable, not zero.",
+            doubleArrayOf(9.576382282218235E8, 9.230559404866159E8, 3.400401950388680E8),
+            doubleArrayOf(-7.419580377753652, 6.100362345294953, 2.838296335371917))
+        seed("799", "799", "Uranus", "2026-12-03T14:40:42Z", "Horizons API 1.2; URA184 / DE441",
+            "Horizons reports n.a. for all state-vector uncertainties; unavailable, not zero.",
+            doubleArrayOf(2.157706372184191E9, -1.871490738611255E9, -8.501845166927651E8),
+            doubleArrayOf(4.646952926205451, 4.250704435276883, 1.796018142775051))
+        seed("899", "899", "Neptune", "2026-12-03T14:40:42Z", "Horizons API 1.2; NEP098 / DE441",
+            "Horizons reports n.a. for all state-vector uncertainties; unavailable, not zero.",
+            doubleArrayOf(2.513785504071903E9, -3.438294432976715E9, -1.469897627011342E9),
+            doubleArrayOf(4.475108237730198, 2.876431367534273, 1.065360628155115))
         return inserted
     }
 }

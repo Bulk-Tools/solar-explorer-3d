@@ -42,49 +42,30 @@ function relativeVector(a: Vec3, b: Vec3): Vec3 {
 }
 function gravitySourcesFromEphemeris(snapshot: AstronomyEphemerisSnapshot | null): readonly GravityBody[] {
   if (!snapshot) return [EARTH_GRAVITY_BODY];
-  const body = (targetId: string) => snapshot.bodies.find((candidate) => candidate.targetId === targetId);
-  const sun = body("10");
-  const earth = body("399");
-  const moon = body("301");
-  const ceres = body("1;");
-  // Flight-state coordinates are Earth-centred when Earth is available. Keep
-  // every seeded source that exists; a missing sibling must not discard valid
-  // ephemerides for the remaining bodies.
-  const earthOrigin = earth ? { x: earth.xM, y: earth.yM, z: earth.zM } : { x: 0, y: 0, z: 0 };
-  const earthVelocity = earth ? { x: earth.vxMps, y: earth.vyMps, z: earth.vzMps } : { x: 0, y: 0, z: 0 };
+  const earth = snapshot.bodies.find((candidate) => candidate.targetId === "399");
+  // Flight-state coordinates are Earth-centred. Without Earth ephemeris, mixing
+  // SSB coordinates with the flight state would be invalid; retain safe Earth gravity.
+  if (!earth) return [EARTH_GRAVITY_BODY];
+  const earthOrigin = { x: earth.xM, y: earth.yM, z: earth.zM };
+  const earthVelocity = { x: earth.vxMps, y: earth.vyMps, z: earth.vzMps };
   const sources: GravityBody[] = [];
-  if (sun) {
+  for (const candidate of snapshot.bodies) {
+    const gm = candidate.gravitationalParameterM3PerS2;
+    if (gm === undefined || !(gm > 0)) continue;
+    const isEarth = candidate.targetId === "399";
     sources.push({
-      id: "10", name: "Sun", gravitationalParameterM3PerS2: SUN_GM_M3_S2,
-      positionM: relativeVector({ x: sun.xM, y: sun.yM, z: sun.zM }, earthOrigin),
-      velocityMps: relativeVector({ x: sun.vxMps, y: sun.vyMps, z: sun.vzMps }, earthVelocity),
-      referenceEpochSimulationTimeS: 0, parentId: null
-    });
-  }
-  if (earth) {
-    sources.push({
-      id: "399", name: "Earth", gravitationalParameterM3PerS2: EARTH_GM_M3_S2,
-      positionM: { x: 0, y: 0, z: 0 }, velocityMps: { x: 0, y: 0, z: 0 },
-      referenceEpochSimulationTimeS: 0, parentId: sun ? "10" : null,
-      ...(sun ? { semiMajorAxisM: ASTRONOMICAL_UNIT_M } : {})
-    });
-  }
-  if (moon) {
-    sources.push({
-      id: "301", name: "Moon", gravitationalParameterM3PerS2: MOON_GM_M3_S2,
-      positionM: relativeVector({ x: moon.xM, y: moon.yM, z: moon.zM }, earthOrigin),
-      velocityMps: relativeVector({ x: moon.vxMps, y: moon.vyMps, z: moon.vzMps }, earthVelocity),
-      referenceEpochSimulationTimeS: 0, parentId: earth ? "399" : null,
-      ...(earth ? { semiMajorAxisM: 384_400_000 } : {})
-    });
-  }
-  if (ceres) {
-    sources.push({
-      id: "20000001", name: "Ceres", gravitationalParameterM3PerS2: 62.6284e9,
-      positionM: relativeVector({ x: ceres.xM, y: ceres.yM, z: ceres.zM }, earthOrigin),
-      velocityMps: relativeVector({ x: ceres.vxMps, y: ceres.vyMps, z: ceres.vzMps }, earthVelocity),
-      referenceEpochSimulationTimeS: 0, parentId: sun ? "10" : null,
-      ...(sun ? { semiMajorAxisM: 2.769289292143484 * ASTRONOMICAL_UNIT_M } : {})
+      id: candidate.targetId,
+      name: candidate.name,
+      gravitationalParameterM3PerS2: gm,
+      positionM: isEarth ? { x: 0, y: 0, z: 0 } : relativeVector(
+        { x: candidate.xM, y: candidate.yM, z: candidate.zM }, earthOrigin
+      ),
+      velocityMps: isEarth ? { x: 0, y: 0, z: 0 } : relativeVector(
+        { x: candidate.vxMps, y: candidate.vyMps, z: candidate.vzMps }, earthVelocity
+      ),
+      referenceEpochSimulationTimeS: 0,
+      parentId: isEarth ? "10" : candidate.parentId ?? null,
+      ...(candidate.semiMajorAxisM === undefined ? {} : { semiMajorAxisM: candidate.semiMajorAxisM })
     });
   }
   return sources.length > 0 ? sources : [EARTH_GRAVITY_BODY];

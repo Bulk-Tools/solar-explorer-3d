@@ -38,7 +38,8 @@ class MainActivity : ComponentActivity() {
         // Seed the offline astronomy cache from bundled, source-attributed JPL fixtures.
         val coordinateContract = AstronomyCoordinateContract.fromAssets(assets)
         astronomyDatabase = SolarExplorerDatabase(applicationContext)
-        CelestialCatalogueRepository(astronomyDatabase).seedIfEmpty()
+        val catalogueRepository = CelestialCatalogueRepository(astronomyDatabase)
+        catalogueRepository.seedIfEmpty()
         val astronomyRepository = AstronomyDatasetRepository(astronomyDatabase)
         AstronomyStarterEphemerisSeed.seedIfMissing(astronomyRepository, coordinateContract)
 
@@ -66,7 +67,7 @@ class MainActivity : ComponentActivity() {
                 safeBrowsingEnabled = true
             }
             addJavascriptInterface(
-                AstronomyJavascriptBridge(astronomyRepository, coordinateContract),
+                AstronomyJavascriptBridge(astronomyRepository, coordinateContract, catalogueRepository),
                 ASTRONOMY_BRIDGE_NAME
             )
 
