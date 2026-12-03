@@ -66,4 +66,4 @@
 - Fuel and thermal HUD warnings remain intentionally unwired: there is no configured mission burn plan or sourced TPS limit. The HUD is not described as a complete safety system.
 - Atmospheric drag is coupled only for the published NASA TM-111566 hypersonic-continuum envelope; no coefficients are extrapolated beyond Mach 15–30 and 35–45° AoA.
 
-- Added an attitude-dependent Shuttle axial-drag integration test; unsupported AoA/Mach states deliberately do not extrapolate the NASA coefficient fit.
+- Added an attitude-dependent Shuttle axial-drag integration test; unsupported AoA/Mach states deliberately do not extrapolate the NASA coefficient fit. Commit `e44e69f` contains this coupling; CI for the final drag commit must complete before acceptance.
