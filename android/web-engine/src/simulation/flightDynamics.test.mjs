@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {FixedStepFlightSimulation,SPACECRAFT_CONFIGS,createInitialFlightState,magnitude,quaternionNormalize,stepFlight} from "./flightDynamics.ts";
+import {FIXED_PHYSICS_STEP_S,FixedStepFlightSimulation,SPACECRAFT_CONFIGS,createInitialFlightState,magnitude,quaternionNormalize,stepFlight} from "./flightDynamics.ts";
 import {MAIN_ENGINE_BELL_POSITIONS} from "../spacecraft/mainEngineLayout.ts";
 import {EARTH_GRAVITY_BODY} from "./gravity.ts";
 import {EARTH_EQUATORIAL_RADIUS_M,EARTH_GM_M3_S2,circularOrbitVelocityMps} from "./orbitalMechanics.ts";
@@ -77,4 +77,24 @@ test("fixed-step flight simulation applies Newtonian Earth gravity to authoritat
  sim.advance(1/120);
  assert.ok(sim.currentState.accelerationMps2.x<0);
  assert.ok(Math.abs(sim.currentState.accelerationMps2.x+EARTH_GM_M3_S2/(radius*radius))<1e-9);
+});
+
+test("Earth-gravity flight simulation holds a 400 km circular orbit for one period",()=>{
+ const radius=EARTH_EQUATORIAL_RADIUS_M+400_000;
+ const circularSpeed=circularOrbitVelocityMps(EARTH_GM_M3_S2,radius);
+ const initial=createInitialFlightState(config,{x:radius,y:0,z:0},{x:0,y:circularSpeed,z:0});
+ const simulation=new FixedStepFlightSimulation(config,initial,[EARTH_GRAVITY_BODY]);
+ const period=2*Math.PI*Math.sqrt(radius**3/EARTH_GM_M3_S2);
+ const totalSteps=Math.round(period/FIXED_STEP_S);
+ let remaining=totalSteps;
+ while(remaining>0){
+  const batchSteps=Math.min(30,remaining);
+  simulation.advance(batchSteps*FIXED_STEP_S);
+  remaining-=batchSteps;
+ }
+ const final=simulation.currentState;
+ assert.ok(Math.abs(magnitude(final.positionM)-radius)<=100,
+  "final radius drift exceeded 100 m: "+(magnitude(final.positionM)-radius));
+ assert.ok(Math.abs(magnitude(final.velocityMps)-circularSpeed)<=1,
+  "final speed error exceeded 1 m/s: "+(magnitude(final.velocityMps)-circularSpeed));
 });
