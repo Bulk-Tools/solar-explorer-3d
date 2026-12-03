@@ -72,8 +72,19 @@ Cockpit and HUD values are derived from the authoritative simulation state. Alti
   is intentionally presentation-scaled and is not physically proportional to
   Earth; physical state vectors remain SI. This is a known visual limitation.
 - `simulation/earthAtmosphere.ts` implements the US Standard Atmosphere 1976
-  lower-atmosphere layers through 86 km geopotential altitude and a drag
-  acceleration helper. It does not extrapolate thermospheric density.
+  lower-atmosphere layers through 86 km geopotential altitude, drag and lift
+  acceleration helpers, and a Sutton–Graves stagnation heating correlation.
+  It does not extrapolate thermospheric density.
+- `simulation/flightSafety.ts` evaluates osculating surface-intersection risk,
+  planned-burn fuel margin and configured thermal-limit exceedance. The HUD
+  currently displays the geometric orbit warning only.
 - Atmospheric drag, lift and heating are not yet coupled to the spacecraft
   integrator; aerodynamic coefficients and body attitude dependence need
   sourced configuration before they can be enabled.
+
+
+### Earth surface rendering status
+
+The globe now uses deterministic procedural continent and cloud textures plus
+an atmosphere-glow shell. These are explicitly labelled procedural
+illustrations, not NASA PDS observations or geographically authoritative maps.

@@ -82,12 +82,30 @@ No altitude, temperature or radiation value is fabricated while its model is abs
   state conversion and Kepler propagation. Hohmann transfer and tangential
   circularization delta-v helpers are provided. These are ideal two-body
   results, not full multi-body mission planning or Lambert targeting.
-- L4/L5 triangular points are provided only for the circular restricted
-  three-body approximation. Collinear L1/L2/L3, numerical n-body assists,
-  rendezvous and docking guidance remain unimplemented.
+- L1/L2/L3 collinear and L4/L5 triangular points are calculated in the circular
+  restricted three-body approximation.
+- Patched-conic gravity-assist velocity turns preserve incoming hyperbolic
+  excess speed relative to the flyby body; this is not a full ephemeris-quality
+  multi-body integration.
+- An RK4 two-body numerical propagator is available for orbital validation.
+- Lambert targeting, full n-body assists, rendezvous and docking guidance remain
+  unimplemented.
 - The US Standard Atmosphere 1976 helper uses geopotential altitude and is
   explicitly bounded to 0–86 km. It is not a thermosphere model. Drag helper
   requires externally supplied Cd, area, mass and velocity relative to air;
   those coefficients are not currently flight-integrated.
 - Earth J2 and higher gravity harmonics are not yet enabled. Earth is currently
   a spherical point mass in the interactive scenario.
+
+
+## Flight-computer safety calculations
+
+- Two-body surface-intersection warning is generated from current radius and
+  osculating periapsis compared with the configured body's mean radius.
+- Planned-burn propellant margin uses the ideal Tsiolkovsky rocket equation and
+  the configured Isp; it excludes reserves and operational losses.
+- Thermal warning compares calculated heat flux against an explicitly supplied
+  thermal-protection limit. No universal TPS limit is assumed.
+- Only the surface-intersection warning is currently wired to the Earth-orbit
+  HUD. Burn and thermal warning functions await a mission burn plan and a
+  sourced spacecraft TPS limit respectively.

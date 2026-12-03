@@ -45,3 +45,36 @@ export function aerodynamicDragAcceleration(
   const factor=-0.5*densityKgM3*dragCoefficient*referenceAreaM2*speed/massKg;
   return{x:velocityRelativeToAirMps.x*factor,y:velocityRelativeToAirMps.y*factor,z:velocityRelativeToAirMps.z*factor};
 }
+
+/** Lift acceleration normal to the relative airflow; liftUp defines the chosen lift side. */
+export function aerodynamicLiftAcceleration(
+  velocityRelativeToAirMps:{readonly x:number;readonly y:number;readonly z:number},
+  liftUp:{readonly x:number;readonly y:number;readonly z:number},
+  densityKgM3:number,liftCoefficient:number,referenceAreaM2:number,massKg:number
+):{readonly x:number;readonly y:number;readonly z:number}{
+  if(densityKgM3<0||liftCoefficient<0||referenceAreaM2<0||!(massKg>0))
+    throw new RangeError("Atmospheric lift parameters are invalid.");
+  const speed=Math.hypot(velocityRelativeToAirMps.x,velocityRelativeToAirMps.y,velocityRelativeToAirMps.z);
+  if(speed===0||densityKgM3===0||liftCoefficient===0||referenceAreaM2===0)return{x:0,y:0,z:0};
+  const direction={x:velocityRelativeToAirMps.x/speed,y:velocityRelativeToAirMps.y/speed,z:velocityRelativeToAirMps.z/speed};
+  const projection=direction.x*liftUp.x+direction.y*liftUp.y+direction.z*liftUp.z;
+  const perpendicular={x:liftUp.x-projection*direction.x,y:liftUp.y-projection*direction.y,z:liftUp.z-projection*direction.z};
+  const length=Math.hypot(perpendicular.x,perpendicular.y,perpendicular.z);
+  if(length<1e-12)return{x:0,y:0,z:0};
+  const magnitude=0.5*densityKgM3*speed*speed*liftCoefficient*referenceAreaM2/massKg;
+  return{x:perpendicular.x/length*magnitude,y:perpendicular.y/length*magnitude,z:perpendicular.z/length*magnitude};
+}
+
+/**
+ * Sutton–Graves stagnation-point convective heating correlation for Earth air.
+ * k is the commonly used SI engineering coefficient; applicability depends on
+ * gas model, nose radius and flow regime. This is a correlation, not TPS analysis.
+ */
+export function suttonGravesStagnationHeatFluxWm2(
+  densityKgM3:number,velocityMps:number,noseRadiusM:number
+):number{
+  if(densityKgM3<0||velocityMps<0||!(noseRadiusM>0))
+    throw new RangeError("Heating correlation inputs are outside their physical domain.");
+  const earthAirCoefficient=1.7415e-4;
+  return earthAirCoefficient*Math.sqrt(densityKgM3/noseRadiusM)*velocityMps*velocityMps*velocityMps;
+}

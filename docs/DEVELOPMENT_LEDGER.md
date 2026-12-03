@@ -35,6 +35,8 @@
 - Created: `android/web-engine/src/simulation/gravity.test.mjs`
 - Created: `android/web-engine/src/simulation/orbitalMechanics.test.mjs`
 - Created: `android/web-engine/src/simulation/earthAtmosphere.test.mjs`
+- Created: `android/web-engine/src/simulation/flightSafety.ts`
+- Created: `android/web-engine/src/simulation/flightSafety.test.mjs`
 - Modified: `android/web-engine/src/simulation/flightDynamics.ts`
 - Modified: `android/web-engine/src/simulation/flightDynamics.test.mjs`
 - Modified: `android/web-engine/src/main.ts`

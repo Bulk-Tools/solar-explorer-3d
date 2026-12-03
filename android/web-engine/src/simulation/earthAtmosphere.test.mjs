@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { usStandardAtmosphere, aerodynamicDragAcceleration } from "./earthAtmosphere.ts";
+import { usStandardAtmosphere, aerodynamicDragAcceleration, aerodynamicLiftAcceleration, suttonGravesStagnationHeatFluxWm2 } from "./earthAtmosphere.ts";
 
 test("US Standard Atmosphere 1976 reproduces standard sea-level density",()=>{
  const sea=usStandardAtmosphere(0);
@@ -18,4 +18,16 @@ test("aerodynamic drag opposes velocity relative to air",()=>{
  const drag=aerodynamicDragAcceleration({x:100,y:0,z:0},1.2,1.0,10,1000);
  assert.ok(drag.x<0);
  assert.ok(Math.abs(drag.y)<Number.EPSILON);
+});
+
+test("lift acts perpendicular to the airflow in the supplied lift direction",()=>{
+ const lift=aerodynamicLiftAcceleration({x:100,y:0,z:0},{x:0,y:1,z:0},1.0,0.5,20,1000);
+ assert.ok(lift.y>0);
+ assert.equal(lift.x,0);
+});
+test("Sutton-Graves heating correlation is zero at zero speed and rises with speed",()=>{
+ assert.equal(suttonGravesStagnationHeatFluxWm2(1.0,0,0.5),0);
+ const slow=suttonGravesStagnationHeatFluxWm2(1.0,1000,0.5);
+ const fast=suttonGravesStagnationHeatFluxWm2(1.0,2000,0.5);
+ assert.ok(fast>slow*7.9);
 });

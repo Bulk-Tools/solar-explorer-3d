@@ -28,6 +28,7 @@ export const MOON_GM_M3_S2 = 4.902800118e12;
 export const EARTH_EQUATORIAL_RADIUS_M = 6_378_136.6;
 export const ASTRONOMICAL_UNIT_M = 149_597_870_700;
 
+function add(a: Vec3, b: Vec3): Vec3 { return { x:a.x+b.x, y:a.y+b.y, z:a.z+b.z }; }
 function sub(a: Vec3, b: Vec3): Vec3 { return { x: a.x-b.x, y: a.y-b.y, z: a.z-b.z }; }
 function mul(a: Vec3, k: number): Vec3 { return { x: a.x*k, y: a.y*k, z: a.z*k }; }
 function dot(a: Vec3, b: Vec3): number { return a.x*b.x+a.y*b.y+a.z*b.z; }
@@ -122,6 +123,25 @@ export function stateFromElements(elements:KeplerianElements, muM3S2:number):Car
   };
 }
 
+/** Fixed-step RK4 two-body propagation for validation and short numerical arcs. */
+export function propagateTwoBodyRK4(initial:CartesianState,muM3S2:number,elapsedSeconds:number,maximumStepSeconds=10):CartesianState{
+ if(!(muM3S2>0)||!Number.isFinite(elapsedSeconds)||!(maximumStepSeconds>0)||!Number.isFinite(maximumStepSeconds))
+  throw new RangeError("RK4 propagation parameters must be finite and positive.");
+ const steps=Math.max(1,Math.ceil(Math.abs(elapsedSeconds)/maximumStepSeconds)),dt=elapsedSeconds/steps;
+ let r=initial.positionM,v=initial.velocityMps;
+ const acceleration=(p:Vec3):Vec3=>{const radius=norm(p);if(!(radius>0))throw new RangeError("Two-body propagation reached point-mass centre.");return mul(p,-muM3S2/(radius*radius*radius));};
+ for(let index=0;index<steps;index++){
+  const k1r=v,k1v=acceleration(r);
+  const k2r=add(v,mul(k1v,dt/2)),k2v=acceleration(add(r,mul(k1r,dt/2)));
+  const k3r=add(v,mul(k2v,dt/2)),k3v=acceleration(add(r,mul(k2r,dt/2)));
+  const k4r=add(v,mul(k3v,dt)),k4v=acceleration(add(r,mul(k3r,dt)));
+  const dr=mul(add(add(k1r,mul(k2r,2)),add(mul(k3r,2),k4r)),dt/6);
+  const dv=mul(add(add(k1v,mul(k2v,2)),add(mul(k3v,2),k4v)),dt/6);
+  r=add(r,dr);v=add(v,dv);
+ }
+ return{positionM:r,velocityMps:v,frame:initial.frame};
+}
+
 export function propagateKeplerian(state:CartesianState, muM3S2:number, elapsedSeconds:number):CartesianState {
   if (!Number.isFinite(elapsedSeconds)) throw new RangeError("Elapsed time must be finite.");
   const el=elementsFromState(state,muM3S2), e=el.eccentricity, nu0=el.trueAnomalyRad, p=el.semiLatusRectumM;
@@ -174,6 +194,41 @@ export function circularizationDeltaV(state:CartesianState,muM3S2:number):Vec3 {
   const direction=unit(cross(h,r));
   const desired=mul(direction,Math.sqrt(muM3S2/radius));
   return sub(desired,state.velocityMps);
+}
+
+/** Patched-conic flyby. Returns outgoing inertial velocity; planet velocity is inertial. */
+export function gravityAssistVelocity(planetVelocityMps:Vec3,incomingRelativeVelocityMps:Vec3,
+ bodyMuM3S2:number,periapsisRadiusM:number,turnSide:-1|1):Vec3{
+ const speed=norm(incomingRelativeVelocityMps);
+ if(!(speed>0)||!(bodyMuM3S2>0)||!(periapsisRadiusM>0))throw new RangeError("Flyby speed, GM and periapsis must be positive.");
+ const turn=2*Math.asin(1/(1+periapsisRadiusM*speed*speed/bodyMuM3S2))*turnSide;
+ const referenceAxis=Math.abs(incomingRelativeVelocityMps.z/speed)<0.9?{x:0,y:0,z:1}:{x:0,y:1,z:0};
+ const axis=unit(cross(incomingRelativeVelocityMps,referenceAxis));
+ const cosine=Math.cos(turn),sine=Math.sin(turn);
+ const rotated=add(add(mul(incomingRelativeVelocityMps,cosine),mul(cross(axis,incomingRelativeVelocityMps),sine)),
+  mul(axis,dot(axis,incomingRelativeVelocityMps)*(1-cosine)));
+ return add(planetVelocityMps,rotated);
+}
+
+/** Collinear L1/L2/L3 roots of the circular restricted three-body problem. */
+export function collinearLagrangePoints(separationM:number,secondaryMassRatio:number):Readonly<{l1:Vec3;l2:Vec3;l3:Vec3}>{
+ if(!(separationM>0)||!(secondaryMassRatio>0&&secondaryMassRatio<0.5))throw new RangeError("CR3BP separation and mass ratio are invalid.");
+ const mu=secondaryMassRatio,primaryX=-mu,secondaryX=1-mu;
+ const equilibrium=(x:number):number=>x-(1-mu)*(x+mu)/Math.pow(Math.abs(x+mu),3)
+  -mu*(x-(1-mu))/Math.pow(Math.abs(x-(1-mu)),3);
+ const root=(lower:number,upper:number):number=>{
+  let lo=lower,hi=upper,flo=equilibrium(lo),fhi=equilibrium(hi);
+  if(flo*fhi>=0)throw new RangeError("Could not bracket collinear Lagrange point.");
+  for(let i=0;i<100;i++){const mid=(lo+hi)/2,fm=equilibrium(mid);
+   if(Math.abs(fm)<1e-13||Math.abs(hi-lo)<1e-13)return mid;
+   if(flo*fm<0)hi=mid;else{lo=mid;flo=fm;}
+  }
+  return(lo+hi)/2;
+ };
+ const epsilon=1e-8;
+ return{l1:{x:root(primaryX+epsilon,secondaryX-epsilon)*separationM,y:0,z:0},
+  l2:{x:root(secondaryX+epsilon,2)*separationM,y:0,z:0},
+  l3:{x:root(-2,primaryX-epsilon)*separationM,y:0,z:0}};
 }
 
 /** Two-body restricted circular approximation; L4/L5 are exact in that model. */

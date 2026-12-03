@@ -53,3 +53,13 @@ The Node built-in test suite now includes:
 
 Run with `cd android/web-engine && npm test`. The physical Samsung Galaxy A16
 30 FPS target and visual Earth validation are not established by CI tests.
+
+
+Additional Milestone 4 tests cover:
+- Full-revolution numerical circular-orbit propagation with RK4.
+- Parabolic trajectory classification and propagation.
+- L1/L2/L3 ordering in the Earth–Moon circular restricted three-body model.
+- Patched-conic flyby speed conservation.
+- Orbital surface-intersection, rocket-equation fuel and configured thermal
+  limit warnings.
+- Lift direction and Sutton–Graves heating-correlation velocity scaling.

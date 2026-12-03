@@ -22,3 +22,12 @@
 - Historical Shuttle OMS/RCS parameters are simulator estimates.
 - Deep Space Shuttle propulsion and parameters are fictional.
 - Gravity, orbital mechanics, altitude, atmosphere, temperature and radiation are not yet modelled.
+
+
+### Milestone 4 follow-up
+- Added an RK4 two-body numerical propagator and full-orbit regression test.
+- Added circular-restricted-three-body L1/L2/L3 solutions and patched-conic flyby velocity turns.
+- Added aerodynamic lift and Sutton–Graves stagnation heating-correlation helpers.
+- Added orbital surface-intersection, ideal burn-fuel budget and configured thermal-limit safety evaluations.
+- Replaced the plain Earth colour sphere with explicitly labelled procedural continent/cloud textures and an atmosphere glow.
+- HUD now reports calculated two-body surface-intersection warnings; unmodelled hazards remain unreported.
