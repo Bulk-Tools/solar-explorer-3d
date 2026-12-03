@@ -54,10 +54,10 @@ RCS torque consumption uses the configured effective thruster lever arm to estim
 
 Historical Shuttle OMS/RCS values are simulator estimates, not certified hardware data. The Deep Space Shuttle and its propulsion are fictional. Values are isolated in configuration objects.
 
-### Excluded until later milestones
+### Items outside Milestone 3 scope (addressed in later milestones)
 
 - Gravity and orbital flight (Milestone 4).
-- Atmospheric drag, lift and entry (later milestone).
+- Atmospheric drag, lift and bounded entry aerodynamics (Milestone 4).
 - JPL/SPICE ephemerides and reference frames (Milestone 5).
 - Thermal and radiation environments (Milestone 9).
 - Landing and terrain contact (Milestone 10).
@@ -65,55 +65,42 @@ Historical Shuttle OMS/RCS values are simulator estimates, not certified hardwar
 No altitude, temperature or radiation value is fabricated while its model is absent.
 
 
-## Milestone 4 — gravity and orbital mechanics
+## Milestone 4 — gravity, orbital mechanics and Earth flight
 
-- Gravity uses point-mass acceleration `a = μ (r_body-r_ship)/|r_body-r_ship|³`.
-  Every source position and spacecraft position must use the same frame and
-  epoch. The initial app scene uses Earth-centred inertial coordinates with
-  J2000-aligned axes; Earth is fixed at the ECI origin for this local model.
-- Earth GM: 398600.435507 km³/s² (JPL DE440 astrodynamic parameters,
-  converted to SI). Earth equatorial reference radius: 6378.1366 km (JPL
-  Planetary Physical Parameters). These are not interchangeable with a
-  different gravity-field GM without recording its frame/model.
-- The initial 400 km circular, equatorial state has position on +X and tangential velocity on +Y, giving 0° inclination; it uses `v = sqrt(μ/r)`. Telemetry derives
-  altitude, osculating eccentricity, inclination, periapsis and apoapsis from
-  the current ECI state. Hyperbolic states report apoapsis as unbound.
-- Supported two-body conic calculations: elliptic, parabolic and hyperbolic
-  state conversion and Kepler propagation. Hohmann transfer and tangential
-  circularization delta-v helpers are provided. These are ideal two-body
-  results, not full multi-body mission planning or Lambert targeting.
-- L1/L2/L3 collinear and L4/L5 triangular points are calculated in the circular
-  restricted three-body approximation. L4/L5 coordinates are expressed in the
-  barycentric rotating frame with the primary at x = -μa, secondary at
-  x = (1-μ)a, and the system in z = 0; μ is the secondary mass ratio and a
-  is the primary-secondary separation.
-- Patched-conic gravity-assist velocity turns preserve incoming hyperbolic
-  excess speed relative to the flyby body; this is not a full ephemeris-quality
-  multi-body integration.
-- An RK4 two-body numerical propagator is available for orbital validation.
-- Close-range rendezvous targeting uses the two-impulse Clohessy–Wiltshire
-  linearized model about a circular reference orbit. This is not a full
-  nonlinear docking controller; collision avoidance and contact dynamics remain
-  future work.
-- Lambert targeting and full n-body assists remain unimplemented.
-- The US Standard Atmosphere 1976 helper uses geopotential altitude and is
-  explicitly bounded to 0–86 km. It is not a thermosphere model. The Shuttle flight model couples flow-aligned drag using the NASA TM-111566 hypersonic-continuum axial and normal coefficient fits (equations (3) and (2), respectively), with the report's 249.9 m² reference area. It computes Cd = Ca cos(alpha) + Cn sin(alpha), including the normal-force contribution projected into drag. The coefficient fits are used only at Mach 15–30 and angle of attack 35–45°; unsupported conditions return no aerodynamic force rather than extrapolating. The same report's free-molecular fits (equations (11)–(12), 0–60° AoA) and Knudsen-number transition blends are also implemented. Mean free path is calculated from Sutherland viscosity and kinetic theory using the report's 12.058 m reference chord. The continuum fits remain restricted to Mach 15–30 and 35–45° AoA; unsupported mixed-regime conditions return no aerodynamic force. The normal-force coefficient is resolved into flow-aligned drag and lift, and both force components are applied by the flight integrator. Mean free path is calculated from Sutherland viscosity and kinetic theory using the report's 12.058 m reference chord. The atmosphere uses the US Standard Atmosphere 1976 lower-atmosphere layers and its Table II upper-atmosphere anchors from 86–220 km. The upper segment interpolates number density and mean free path logarithmically and mean particle speed and molecular mass linearly; temperature, pressure and density are derived from those tabulated kinetic quantities. The speed-of-sound calculation uses a documented ideal-mixture gamma approximation from diatomic to monatomic limits. No extrapolation is performed outside 0–220 km. The Sutton–Graves stagnation-point heat-flux estimate is enabled only for Mach ≥5 and Kn ≤10⁻³, using the Orbiter's 62 in (1.5748 m) nose radius. It is an engineering estimate, not a TPS limit or thermal-safety certification. Sources: NASA-TM-111566 (1994), https://ntrs.nasa.gov/api/citations/19960023958/downloads/19960023958.pdf; U.S. Standard Atmosphere 1976, Table II (geometric altitude 86–220 km), https://ntrs.nasa.gov/api/citations/19770009539/downloads/19770009539.pdf; NASA Shuttle entry heating analysis, https://ntrs.nasa.gov/api/citations/19700005887/downloads/19700005887.pdf; NASA TFAWS aerothermodynamics course, https://tfaws.nasa.gov/TFAWS12/Proceedings/Aerothermodynamics%20Course.pdf. The atmosphere remains bounded to the implemented US Standard Atmosphere 1976 0–86 km lower-atmosphere model; above 86 km, density is unavailable and no free-molecular force is fabricated. Control-surface deflections, winds and thermosphere composition effects remain unmodelled. Source: NASA-TM-111566, *Rarefied-Flow Shuttle Aerodynamics Flight Model* (1994), https://ntrs.nasa.gov/api/citations/19960023958/downloads/19960023958.pdf.
-- Earth J2 and higher gravity harmonics are not yet enabled. Earth is currently
-  a spherical point mass in the interactive scenario.
+### Gravity and orbital mechanics
 
+- Newtonian point-mass acceleration is a = μ(r_body-r_ship)/|r_body-r_ship|³. Earth and Sun GM/r² reference tests are included. The interactive flight scenario currently uses Earth-only spherical point-mass gravity; J2 and third-body forces are not connected.
+- Earth GM is 398600.435507 km³/s² (JPL DE440, converted to SI). The initial 400 km state is equatorial and circular: position +X, tangential velocity +Y, inclination 0°, eccentricity 0. Mean radius (6,371,008.8 m) and equatorial radius (6,378,136.6 m) remain distinct.
+- Keplerian state conversion and propagation support elliptic, parabolic and hyperbolic conics. Escape/circular velocity, tangential circularization impulse, Hohmann transfer and RK4 two-body propagation are implemented.
+- The 400 km circular-orbit acceptance test integrates one full period at the fixed 1/120 s step and checks final radius within 100 m and speed within 1 m/s.
+- L1/L2/L3 use the collinear CR3BP approximation. L4/L5 use barycentric rotating coordinates: primary x = −μa, secondary x = (1−μ)a, z = 0. Earth–Moon L4/L5 tests use μ = 0.0121505856 and 384,400,000 m separation.
+- Patched-conic flyby velocity turns and linearized Clohessy–Wiltshire rendezvous targeting are available; neither is full n-body mission planning or a nonlinear docking controller.
+
+### Atmosphere, entry aerodynamics and heating
+
+- The atmosphere is bounded to 0–220 km. The lower layers use US Standard Atmosphere 1976 geopotential data. The 86–220 km segment uses Table II number-density, mean-particle-speed, mean-free-path and mean-molecular-mass anchors; density and mean free path are log-interpolated, while particle speed and molecular mass are linearly interpolated. Temperature, pressure and density are derived from those kinetic quantities. Upper-atmosphere speed of sound uses an explicitly approximate gamma interpolation from diatomic-air to monatomic-gas limits. No values are extrapolated above 220 km or below the model floor.
+- NASA-TM-111566 provides continuum axial/normal fits (Mach 15–30, AoA 35–45°), free-molecular fits (AoA 0–60°), and Knudsen transition blends. The simulator computes Cd = Ca cos(alpha) + Cn sin(alpha) and Cl = Cn cos(alpha) − Ca sin(alpha), then applies both drag and lift. Reference area is 249.9 m² and the report's reference chord is 12.058 m.
+- A free-molecular result is used only when the transition blend reaches its free-molecular asymptote. Transitional states requiring a continuum fit outside its Mach/AoA domain return no aerodynamic force and display an explicit model-domain indicator; they are not silently extrapolated.
+- Atmospheric telemetry includes density, pressure, temperature, Mach, AoA, Knudsen number, drag/lift coefficients and accelerations. The model assumes zero atmospheric wind and omits control-surface deflections and detailed thermosphere composition/solar-activity variation.
+- Sutton–Graves stagnation heat flux is calculated only for Mach ≥5 and Kn ≤10⁻³, using the documented 62 in (1.5748 m) Orbiter nose radius. It is an engineering stagnation-point estimate, not a surface-temperature model, TPS limit or safety certification.
+
+### Flight-computer indicators and acceptance
+
+- Surface-intersection warnings use current radius and osculating periapsis.
+- Orbital-decay warning uses instantaneous drag work dε/dt = v·a_drag and da/dt = 2a²(dε/dt)/μ; per-orbit change is labelled as an instantaneous-rate estimate.
+- Positive modelled Sutton–Graves heat flux generates an informational heating-active indicator. It does not compare against an invented TPS threshold. Fuel and TPS-limit warnings remain unwired because there is no configured mission burn plan or sourced vehicle TPS limit; the safety HUD is explicitly incomplete.
+- Acceptance coverage includes Earth/Sun GM/r², Earth escape speed, circular initial orbit, circularization impulse, full-period fixed-step orbit hold, Earth–Moon L4/L5 coordinates, standard-atmosphere reference values, Shuttle continuum/transition/free-molecular coefficients, drag/lift coupling, heating telemetry and calculation-driven flight-computer indicators.
+
+### Remaining Milestone 4 limitations
+
+- The upper-atmosphere speed-of-sound interpolation is approximate; the Shuttle aerodynamic fit has unsupported transitional combinations where its continuum Mach/AoA domain is not satisfied. No coefficient is fabricated.
+- Earth remains a spherical point mass in the live flight scenario. J2, non-spherical gravity, live Moon/Sun ephemerides, winds, surface contact, control-surface aerodynamics and full vehicle TPS thermal response remain outside this milestone.
+- Physical Galaxy A16 30 FPS acceptance is pending a five-minute on-device benchmark. The app displays minimum rolling five-second FPS and maximum rolling p95 frame time; current measured result is N/A, not a claimed pass.
 
 ## Flight-computer safety calculations
 
-- Two-body surface-intersection warning is generated from current radius and
-  osculating periapsis compared with the configured body's mean radius.
-- Planned-burn propellant margin uses the ideal Tsiolkovsky rocket equation and
-  the configured Isp; it excludes reserves and operational losses.
-- Thermal warning compares calculated heat flux against an explicitly supplied
-  thermal-protection limit. No universal TPS limit is assumed.
-- Only the surface-intersection warning is currently wired to the Earth-orbit
-  HUD. Burn and thermal warning functions await a mission burn plan and a
-  sourced spacecraft TPS limit respectively; the safety HUD is not complete.
-
+- The surface-intersection warning, drag-derived orbital-decay caution and informational atmospheric-heating indicator are wired to live calculations.
+- Planned-burn fuel margin still requires a real burn plan. TPS-limit warning still requires a sourced spacecraft limit. Both remain unwired; the safety HUD is not complete.
 
 ## Earth reference-frame convention
 

@@ -8,6 +8,14 @@ test("US Standard Atmosphere 1976 reproduces standard sea-level density",()=>{
  assert.ok(Math.abs(sea.densityKgM3-1.225)<0.002);
  assert.ok(Math.abs(sea.pressurePa-101325)<1);
 });
+
+test("US Standard Atmosphere 1976 reproduces the 60 km entry reference state",()=>{
+ const at60=usStandardAtmosphere(59_439);
+ assert.ok(at60);
+ assert.ok(Math.abs(at60.temperatureK-247.021)<0.1);
+ assert.ok(Math.abs(at60.pressurePa-21.958)<0.05);
+ assert.ok(Math.abs(at60.densityKgM3-3.0967e-4)<1e-6);
+});
 test("atmospheric density decreases with altitude and USSA 1976 is not extrapolated above 220 km",()=>{
  const low=usStandardAtmosphere(0), high=usStandardAtmosphere(50_000);
  assert.ok(low&&high);

@@ -19,3 +19,18 @@ The procedural Earth surface and cloud textures are 1024×512 CanvasTextures
 created once at startup. The current Earth scene is small and does not stream
 imagery. Measure GPU frame time and memory on the physical baseline handset
 before increasing texture resolution or enabling additional celestial bodies.
+
+## Galaxy A16 physical-device benchmark
+
+The app's performance HUD measures requestAnimationFrame callback cadence, not a
+GPU-only timer. It applies a 30-second warm-up, then records a five-minute
+foreground session using rolling five-second windows. It reports the minimum
+five-second average FPS and maximum five-second 95th-percentile frame time.
+
+Pass criteria for the Samsung Galaxy A16 SM-A165F are: minimum rolling average
+at least 30.0 FPS and maximum rolling p95 frame time no greater than 33.3 ms.
+Run on the physical handset with Battery Saver off, the display kept awake, the
+default Earth-flight scene loaded, and no app switching during the measurement.
+Capture the final HUD result. Emulator CI is not a substitute for this device
+measurement. Current physical result: N/A — not measured. Do not claim 30 FPS
+until the handset run produces a result.

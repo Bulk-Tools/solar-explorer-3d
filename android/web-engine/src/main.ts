@@ -423,7 +423,11 @@ function renderTelemetry(state: FlightState): void {
   const safetyWarnings = [
     ...evaluateOrbitalSafety(cartesianState, EARTH_GM_M3_S2, EARTH_MEAN_RADIUS_M),
     ...(state.environment ? evaluateAtmosphericFlightSafety(cartesianState, EARTH_GM_M3_S2,
-      state.environment.dragAccelerationMps2, state.environment.stagnationHeatFluxWm2) : [])
+      state.environment.dragAccelerationMps2, state.environment.stagnationHeatFluxWm2) : []),
+    ...(state.environment && state.environment.aerodynamicRegime === null ? [{
+      code: "AERODYNAMIC_MODEL_OUTSIDE_DOMAIN", severity: "information" as const,
+      message: "Atmosphere is modelled, but no validated Shuttle coefficient fit covers this Mach/AoA/Kn state; aerodynamic forces are not applied."
+    }] : [])
   ];
   requireElement<HTMLElement>("#flight-warning").textContent = safetyWarnings.length > 0
     ? safetyWarnings.map((warning) => warning.severity.toUpperCase() + " · " + warning.message).join(" | ")
@@ -478,11 +482,68 @@ function renderTelemetry(state: FlightState): void {
 }
 
 status.textContent = "EARTH-CENTRED INERTIAL · NEWTONIAN EARTH GRAVITY · 120 HZ";
+const performanceHud = requireElement<HTMLElement>("#performance-value");
+const benchmarkBootMs = performance.now();
+const benchmarkFrames: { atMs:number; frameMs:number }[] = [];
+let benchmarkStartMs = 0;
+let benchmarkLastUpdateMs = 0;
+let benchmarkMinRollingFps = Number.POSITIVE_INFINITY;
+let benchmarkMaxRollingP95Ms = 0;
+let benchmarkCompleted = false;
+function recordFrameBenchmark(frameDeltaMs:number):void {
+  const now = performance.now();
+  if (benchmarkCompleted) return;
+  if (benchmarkStartMs === 0) {
+    const warmupElapsedMs = now - benchmarkBootMs;
+    if (warmupElapsedMs < 30_000) {
+      performanceHud.textContent = "PERF WARM-UP · " + Math.ceil((30_000 - warmupElapsedMs) / 1000) + " s";
+      return;
+    }
+    benchmarkStartMs = now;
+    performanceHud.textContent = "PERF MEASUREMENT STARTED · 5 MIN";
+  }
+  if (!Number.isFinite(frameDeltaMs) || frameDeltaMs <= 0) return;
+  benchmarkFrames.push({ atMs: now, frameMs: frameDeltaMs });
+  while (benchmarkFrames.length > 0) {
+    const firstSample = benchmarkFrames[0];
+    if (!firstSample || firstSample.atMs >= now - 5_000) break;
+    benchmarkFrames.shift();
+  }
+  if (now - benchmarkLastUpdateMs >= 1_000 && benchmarkFrames.length > 1) {
+    const firstSample = benchmarkFrames[0];
+    if (firstSample && now - firstSample.atMs >= 4_500) {
+      const frameTimes = benchmarkFrames.map((sample) => sample.frameMs);
+      const averageFps = frameTimes.length * 1000 / frameTimes.reduce((sum, value) => sum + value, 0);
+      const sortedFrameTimes = [...frameTimes].sort((a, b) => a - b);
+      const p95Index = Math.min(sortedFrameTimes.length - 1, Math.ceil(sortedFrameTimes.length * 0.95) - 1);
+      const p95FrameMs = sortedFrameTimes[p95Index] ?? 0;
+      benchmarkMinRollingFps = Math.min(benchmarkMinRollingFps, averageFps);
+      benchmarkMaxRollingP95Ms = Math.max(benchmarkMaxRollingP95Ms, p95FrameMs);
+      performanceHud.textContent = "5 s AVG " + averageFps.toFixed(1) + " FPS · P95 " + p95FrameMs.toFixed(1) + " ms";
+    }
+    benchmarkLastUpdateMs = now;
+  }
+  if (now - benchmarkStartMs >= 300_000) {
+    const passed = benchmarkMinRollingFps >= 30 && benchmarkMaxRollingP95Ms <= 33.3;
+    performanceHud.textContent = "5-MIN " + (passed ? "PASS" : "FAIL") +
+      " · MIN 5 s AVG " + (Number.isFinite(benchmarkMinRollingFps) ? benchmarkMinRollingFps.toFixed(1) : "N/A") +
+      " FPS · MAX P95 " + benchmarkMaxRollingP95Ms.toFixed(1) + " ms";
+    console.info("SOLAR_EXPLORER_5MIN_PERF", JSON.stringify({
+      warmupMs: 30_000, measurementMs: 300_000,
+      minRollingFiveSecondAverageFps: benchmarkMinRollingFps,
+      maxRollingFiveSecondP95FrameMs: benchmarkMaxRollingP95Ms,
+      pass: passed
+    }));
+    benchmarkCompleted = true;
+  }
+}
 const clock = new THREE.Clock();
 let telemetryAccumulatorS = 0;
 function animate(): void {
   requestAnimationFrame(animate);
-  const frameDeltaS = Math.min(clock.getDelta(), 0.25);
+  const rawFrameDeltaS = clock.getDelta();
+  recordFrameBenchmark(rawFrameDeltaS * 1000);
+  const frameDeltaS = Math.min(rawFrameDeltaS, 0.25);
   simulation.advance(frameDeltaS);
   const displayState = interpolateFlightState(
     simulation.previousState, simulation.currentState, simulation.interpolationAlpha
