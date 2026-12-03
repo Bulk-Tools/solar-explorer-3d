@@ -548,7 +548,7 @@ function renderTelemetry(state: FlightState): void {
   ]);
 }
 
-status.textContent = "EARTH-CENTRED INERTIAL · NEWTONIAN EARTH GRAVITY · 120 HZ";
+status.textContent = "EARTH-CENTRED INERTIAL · HIERARCHICAL GRAVITY · 120 HZ";
 const performanceHud = requireElement<HTMLElement>("#performance-value");
 const benchmarkBootMs = performance.now();
 const benchmarkFrames: { atMs:number; frameMs:number }[] = [];
