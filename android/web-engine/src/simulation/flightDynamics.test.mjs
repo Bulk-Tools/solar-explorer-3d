@@ -85,11 +85,11 @@ test("Earth-gravity flight simulation holds a 400 km circular orbit for one peri
  const initial=createInitialFlightState(config,{x:radius,y:0,z:0},{x:0,y:circularSpeed,z:0});
  const simulation=new FixedStepFlightSimulation(config,initial,[EARTH_GRAVITY_BODY]);
  const period=2*Math.PI*Math.sqrt(radius**3/EARTH_GM_M3_S2);
- const totalSteps=Math.round(period/FIXED_STEP_S);
+ const totalSteps=Math.round(period/FIXED_PHYSICS_STEP_S);
  let remaining=totalSteps;
  while(remaining>0){
   const batchSteps=Math.min(30,remaining);
-  simulation.advance(batchSteps*FIXED_STEP_S);
+  simulation.advance(batchSteps*FIXED_PHYSICS_STEP_S);
   remaining-=batchSteps;
  }
  const final=simulation.currentState;
