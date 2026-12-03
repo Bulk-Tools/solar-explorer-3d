@@ -19,9 +19,18 @@ import { EARTH_GRAVITY_BODY, type GravityBody } from "./simulation/gravity.ts";
 import { evaluateAtmosphericFlightSafety, evaluateOrbitalSafety } from "./simulation/flightSafety.ts";
 import { ASTRONOMICAL_UNIT_M, EARTH_MEAN_RADIUS_M, EARTH_EQUATORIAL_RADIUS_M, EARTH_GM_M3_S2, MOON_GM_M3_S2, SUN_GM_M3_S2, circularOrbitVelocityMps, elementsFromState } from "./simulation/orbitalMechanics.ts";
 
-// Load the same bundled ICRF/TDB contract used by the Android WebView bridge.
-const astronomyCoordinateContract = await loadAstronomyCoordinateContract();
-const astronomySnapshot = readAstronomySnapshot(astronomyCoordinateContract);
+// Load the bundled ICRF/TDB contract defensively. A missing or invalid optional
+// astronomy payload must not prevent the core Earth-orbit simulator from starting.
+let astronomyCoordinateContract: Awaited<ReturnType<typeof loadAstronomyCoordinateContract>> | null = null;
+let astronomySnapshot: AstronomyEphemerisSnapshot | null = null;
+try {
+  astronomyCoordinateContract = await loadAstronomyCoordinateContract();
+  astronomySnapshot = readAstronomySnapshot(astronomyCoordinateContract);
+} catch (error) {
+  console.warn("Astronomy contract or seeded ephemeris unavailable; using the safe fallback.", error);
+  astronomyCoordinateContract = null;
+  astronomySnapshot = null;
+}
 
 // Earth radius maps to the globe 8 render units; spacecraft geometry remains presentation-scaled.
 const METRES_TO_SCENE_UNITS = 8 / EARTH_EQUATORIAL_RADIUS_M;
@@ -43,37 +52,47 @@ function gravitySourcesFromEphemeris(snapshot: AstronomyEphemerisSnapshot | null
   const earth = body("399");
   const moon = body("301");
   const ceres = body("1;");
-  if (!sun || !earth || !moon || !ceres) return [EARTH_GRAVITY_BODY];
-  const earthOrigin = { x: earth.xM, y: earth.yM, z: earth.zM };
-  const earthVelocity = { x: earth.vxMps, y: earth.vyMps, z: earth.vzMps };
-  // Transform the common SSB ICRF states into the Earth-centred inertial frame
-  // used by the flight state. Velocities provide local first-order propagation.
-  return [
-    {
+  // Flight-state coordinates are Earth-centred when Earth is available. Keep
+  // every seeded source that exists; a missing sibling must not discard valid
+  // ephemerides for the remaining bodies.
+  const earthOrigin = earth ? { x: earth.xM, y: earth.yM, z: earth.zM } : { x: 0, y: 0, z: 0 };
+  const earthVelocity = earth ? { x: earth.vxMps, y: earth.vyMps, z: earth.vzMps } : { x: 0, y: 0, z: 0 };
+  const sources: GravityBody[] = [];
+  if (sun) {
+    sources.push({
       id: "10", name: "Sun", gravitationalParameterM3PerS2: SUN_GM_M3_S2,
       positionM: relativeVector({ x: sun.xM, y: sun.yM, z: sun.zM }, earthOrigin),
       velocityMps: relativeVector({ x: sun.vxMps, y: sun.vyMps, z: sun.vzMps }, earthVelocity),
       referenceEpochSimulationTimeS: 0, parentId: null
-    },
-    {
+    });
+  }
+  if (earth) {
+    sources.push({
       id: "399", name: "Earth", gravitationalParameterM3PerS2: EARTH_GM_M3_S2,
       positionM: { x: 0, y: 0, z: 0 }, velocityMps: { x: 0, y: 0, z: 0 },
-      referenceEpochSimulationTimeS: 0, parentId: "10", semiMajorAxisM: ASTRONOMICAL_UNIT_M
-    },
-    {
+      referenceEpochSimulationTimeS: 0, parentId: sun ? "10" : null,
+      ...(sun ? { semiMajorAxisM: ASTRONOMICAL_UNIT_M } : {})
+    });
+  }
+  if (moon) {
+    sources.push({
       id: "301", name: "Moon", gravitationalParameterM3PerS2: MOON_GM_M3_S2,
       positionM: relativeVector({ x: moon.xM, y: moon.yM, z: moon.zM }, earthOrigin),
       velocityMps: relativeVector({ x: moon.vxMps, y: moon.vyMps, z: moon.vzMps }, earthVelocity),
-      referenceEpochSimulationTimeS: 0, parentId: "399", semiMajorAxisM: 384_400_000
-    },
-    {
+      referenceEpochSimulationTimeS: 0, parentId: earth ? "399" : null,
+      ...(earth ? { semiMajorAxisM: 384_400_000 } : {})
+    });
+  }
+  if (ceres) {
+    sources.push({
       id: "20000001", name: "Ceres", gravitationalParameterM3PerS2: 62.6284e9,
       positionM: relativeVector({ x: ceres.xM, y: ceres.yM, z: ceres.zM }, earthOrigin),
       velocityMps: relativeVector({ x: ceres.vxMps, y: ceres.vyMps, z: ceres.vzMps }, earthVelocity),
-      referenceEpochSimulationTimeS: 0, parentId: "10",
-      semiMajorAxisM: 2.769289292143484 * ASTRONOMICAL_UNIT_M
-    }
-  ];
+      referenceEpochSimulationTimeS: 0, parentId: sun ? "10" : null,
+      ...(sun ? { semiMajorAxisM: 2.769289292143484 * ASTRONOMICAL_UNIT_M } : {})
+    });
+  }
+  return sources.length > 0 ? sources : [EARTH_GRAVITY_BODY];
 }
 const EARTH_GRAVITY_SOURCES = gravitySourcesFromEphemeris(astronomySnapshot);
 
