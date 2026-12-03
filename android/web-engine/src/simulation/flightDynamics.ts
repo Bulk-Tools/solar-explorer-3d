@@ -136,7 +136,7 @@ export function createInitialFlightState(c:SpacecraftConfig,positionM:Vec3=ZERO_
  orientation:IDENTITY_QUATERNION,angularVelocityRadPerSec:ZERO_VECTOR,
  angularAccelerationRadPerSec2:ZERO_VECTOR,propellantKg:c.propellantCapacityKg,
  massKg:c.dryMassKg+c.propellantCapacityKg,simulationTimeS:0,
- mainThrustN:0,rcsForceN:0,controlTorqueNm:ZERO_VECTOR};
+ mainThrustN:0,rcsForceN:0,controlTorqueNm:ZERO_VECTOR,environment:null};
 }
 export function stepFlight(state:FlightState,input:FlightControls,c:SpacecraftConfig,dt:number,gravityBodies:readonly GravityBody[]=[]):FlightState{
  validateConfig(c);
