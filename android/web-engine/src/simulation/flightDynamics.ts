@@ -1,5 +1,5 @@
 import { totalGravitationalAcceleration, type GravityBody } from "./gravity.ts";
-import { aerodynamicDragAcceleration, spaceShuttleEntryDragCoefficient, usStandardAtmosphere } from "./earthAtmosphere.ts";
+import { airMeanFreePathM, aerodynamicDragAcceleration, aerodynamicLiftAcceleration, SHUTTLE_MEAN_AERODYNAMIC_CHORD_M, spaceShuttleEntryCoefficients, suttonGravesStagnationHeatFluxWm2, usStandardAtmosphere } from "./earthAtmosphere.ts";
 /**
  * Deterministic 6DOF rigid-body flight dynamics. SI units throughout.
  * Body axes: +X starboard, +Y up, -Z forward. Quaternion maps body to inertial.
@@ -22,7 +22,7 @@ export interface SpacecraftConfig {
   readonly rcsLeverArmM:number;
   readonly inertia:DiagonalInertia;
   readonly parameterStatus:string;
-  readonly aerodynamics?:Readonly<{referenceAreaM2:number;referenceBodyMeanRadiusM:number}>;
+  readonly aerodynamics?:Readonly<{referenceAreaM2:number;referenceBodyMeanRadiusM:number;noseRadiusM:number}>;
 }
 export interface FlightControls {
   readonly throttle:number;
@@ -42,6 +42,24 @@ export interface FlightState {
   readonly mainThrustN:number;
   readonly rcsForceN:number;
   readonly controlTorqueNm:Vec3;
+  readonly environment:AtmosphericFlightTelemetry|null;
+}
+export interface AtmosphericFlightTelemetry {
+  readonly altitudeM:number;
+  readonly geopotentialAltitudeM:number;
+  readonly densityKgM3:number;
+  readonly pressurePa:number;
+  readonly temperatureK:number;
+  readonly machNumber:number;
+  readonly angleOfAttackDeg:number;
+  readonly meanFreePathM:number;
+  readonly knudsenNumber:number;
+  readonly dragCoefficient:number|null;
+  readonly liftCoefficient:number|null;
+  readonly aerodynamicRegime:"continuum"|"transition"|"free-molecular"|null;
+  readonly dragAccelerationMps2:Vec3;
+  readonly liftAccelerationMps2:Vec3;
+  readonly stagnationHeatFluxWm2:number|null;
 }
 export const G0_MPS2=9.80665;
 export const FIXED_PHYSICS_STEP_S=1/120;
@@ -54,7 +72,8 @@ export const SPACECRAFT_CONFIGS:Readonly<Record<SpacecraftConfig["id"],Spacecraf
   engineSpecificImpulseS:316,rcsMaxForceN:2000,rcsSpecificImpulseS:220,
   rcsMaxTorqueNm:18000,rcsLeverArmM:8,
   inertia:Object.freeze({xKgM2:3.4e6,yKgM2:4.5e6,zKgM2:1.1e6}),
-  aerodynamics:Object.freeze({referenceAreaM2:249.9,referenceBodyMeanRadiusM:6_371_008.8}),
+  // NASA Shuttle Orbiter nose radius: 62 in = 1.5748 m (NASA report 1970-0005887).
+  aerodynamics:Object.freeze({referenceAreaM2:249.9,referenceBodyMeanRadiusM:6_371_008.8,noseRadiusM:1.5748}),
   parameterStatus:"SIMULATOR ESTIMATES · NOT FLIGHT-CERTIFIED"
  }),
  "deep-space-shuttle":Object.freeze({
@@ -143,25 +162,40 @@ export function stepFlight(state:FlightState,input:FlightControls,c:SpacecraftCo
  const thrustAcceleration=mul(rotateBodyVectorToWorld(state.orientation,forceBody),1/averageMass);
  const gravityAcceleration=totalGravitationalAcceleration(state.positionM,gravityBodies);
  let aerodynamicAcceleration:Vec3=ZERO_VECTOR;
+ let environment:AtmosphericFlightTelemetry|null=null;
  const aeroConfig=c.aerodynamics;
  const airspeed=magnitude(state.velocityMps);
  if(aeroConfig&&airspeed>0){
   const radiusM=magnitude(state.positionM);
-  const geometricAltitudeM=radiusM-aeroConfig.referenceBodyMeanRadiusM;
-  const geopotentialAltitudeM=aeroConfig.referenceBodyMeanRadiusM*geometricAltitudeM/radiusM;
-  const atmosphere=usStandardAtmosphere(geopotentialAltitudeM);
-  if(atmosphere){
-   const speedOfSoundMps=Math.sqrt(1.4*287.05287*atmosphere.temperatureK);
-   const mach=airspeed/speedOfSoundMps;
-   const bodyForwardWorld=rotateBodyVectorToWorld(state.orientation,{x:0,y:0,z:-1});
-   const cosineAlpha=clamp(dot(bodyForwardWorld,mul(state.velocityMps,1/airspeed)),-1,1);
-   const alphaDeg=Math.acos(cosineAlpha)*180/Math.PI;
-   // NASA's flight-derived coefficient is for Mach 15–30, 35–45 deg AoA.
-   // NASA TM-111566 Ca and Cn are projected into flow-aligned Cd; the perpendicular normal-force (lift) component is omitted.
-   const dragCoefficient=mach>=15&&mach<=30?spaceShuttleEntryDragCoefficient(alphaDeg):null;
-   if(dragCoefficient!==null){
-    aerodynamicAcceleration=aerodynamicDragAcceleration(state.velocityMps,atmosphere.densityKgM3,
-     dragCoefficient,aeroConfig.referenceAreaM2,averageMass);
+  if(radiusM>0){
+   const geometricAltitudeM=radiusM-aeroConfig.referenceBodyMeanRadiusM;
+   const geopotentialAltitudeM=aeroConfig.referenceBodyMeanRadiusM*geometricAltitudeM/radiusM;
+   const atmosphere=usStandardAtmosphere(geopotentialAltitudeM);
+   if(atmosphere){
+    const speedOfSoundMps=Math.sqrt(1.4*287.05287*atmosphere.temperatureK);
+    const mach=airspeed/speedOfSoundMps;
+    const bodyForwardWorld=rotateBodyVectorToWorld(state.orientation,{x:0,y:0,z:-1});
+    const cosineAlpha=clamp(dot(bodyForwardWorld,mul(state.velocityMps,1/airspeed)),-1,1);
+    const alphaDeg=Math.acos(cosineAlpha)*180/Math.PI;
+    const meanFreePathM=airMeanFreePathM(atmosphere.temperatureK,atmosphere.pressurePa);
+    const knudsenNumber=meanFreePathM/SHUTTLE_MEAN_AERODYNAMIC_CHORD_M;
+    const coefficients=spaceShuttleEntryCoefficients(alphaDeg,mach,knudsenNumber);
+    const dragAcceleration=coefficients
+     ?aerodynamicDragAcceleration(state.velocityMps,atmosphere.densityKgM3,
+       coefficients.dragCoefficient,aeroConfig.referenceAreaM2,averageMass):ZERO_VECTOR;
+    const liftAcceleration=coefficients
+     ?aerodynamicLiftAcceleration(state.velocityMps,bodyForwardWorld,atmosphere.densityKgM3,
+       coefficients.liftCoefficient,aeroConfig.referenceAreaM2,averageMass):ZERO_VECTOR;
+    aerodynamicAcceleration=add(dragAcceleration,liftAcceleration);
+    // Sutton–Graves is used only for continuum, hypersonic stagnation heating; it is not a TPS limit.
+    const stagnationHeatFluxWm2=knudsenNumber<=1e-3&&mach>=5
+     ?suttonGravesStagnationHeatFluxWm2(atmosphere.densityKgM3,airspeed,aeroConfig.noseRadiusM):null;
+    environment={altitudeM:geometricAltitudeM,geopotentialAltitudeM,densityKgM3:atmosphere.densityKgM3,
+     pressurePa:atmosphere.pressurePa,temperatureK:atmosphere.temperatureK,machNumber:mach,
+     angleOfAttackDeg:alphaDeg,meanFreePathM,knudsenNumber,
+     dragCoefficient:coefficients?.dragCoefficient??null,liftCoefficient:coefficients?.liftCoefficient??null,
+     aerodynamicRegime:coefficients?.regime??null,dragAccelerationMps2:dragAcceleration,
+     liftAccelerationMps2:liftAcceleration,stagnationHeatFluxWm2};
    }
   }
  }
@@ -182,7 +216,7 @@ export function stepFlight(state:FlightState,input:FlightControls,c:SpacecraftCo
  return{positionM:position,velocityMps:velocity,accelerationMps2:acceleration,
   orientation,angularVelocityRadPerSec:nextOmega,angularAccelerationRadPerSec2:angularAcceleration,
   propellantKg:nextFuel,massKg:c.dryMassKg+nextFuel,simulationTimeS:state.simulationTimeS+dt,
-  mainThrustN:mainThrust,rcsForceN:magnitude(rcs),controlTorqueNm:torque};
+  mainThrustN:mainThrust,rcsForceN:magnitude(rcs),controlTorqueNm:torque,environment};
 }
 export function interpolateQuaternion(a:Quaternion,b:Quaternion,alphaInput:number):Quaternion{
  const alpha=clamp(alphaInput,0,1);

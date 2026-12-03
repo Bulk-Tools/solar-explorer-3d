@@ -68,3 +68,33 @@ export function evaluateThermalLimit(
     message: "Calculated stagnation-point heat flux exceeds the configured thermal-protection limit."
   };
 }
+
+
+/** Calculation-driven atmospheric decay/heating indicators; no TPS damage limit is assumed. */
+export function evaluateAtmosphericFlightSafety(
+  state:CartesianState,gravitationalParameterM3S2:number,dragAccelerationMps2:{readonly x:number;readonly y:number;readonly z:number},
+  stagnationHeatFluxWm2:number|null
+):readonly FlightWarning[]{
+  const values=[state.positionM.x,state.positionM.y,state.positionM.z,state.velocityMps.x,state.velocityMps.y,state.velocityMps.z,
+    dragAccelerationMps2.x,dragAccelerationMps2.y,dragAccelerationMps2.z];
+  if(values.some(value=>!Number.isFinite(value))||!(gravitationalParameterM3S2>0)||
+     (stagnationHeatFluxWm2!==null&&(!Number.isFinite(stagnationHeatFluxWm2)||stagnationHeatFluxWm2<0)))
+    throw new RangeError("Atmospheric safety inputs must be finite and physically valid.");
+  const warnings:FlightWarning[]=[];
+  const elements=elementsFromState(state,gravitationalParameterM3S2);
+  const orbitalWorkRate=state.velocityMps.x*dragAccelerationMps2.x+
+    state.velocityMps.y*dragAccelerationMps2.y+state.velocityMps.z*dragAccelerationMps2.z;
+  if(elements.conicType==="elliptic"&&elements.semiMajorAxisM!==null&&elements.semiMajorAxisM>0&&orbitalWorkRate<0){
+    const semiMajorAxisRateMps=2*elements.semiMajorAxisM**2/gravitationalParameterM3S2*orbitalWorkRate;
+    const periodS=2*Math.PI*Math.sqrt(elements.semiMajorAxisM**3/gravitationalParameterM3S2);
+    warnings.push({code:"ORBITAL_DECAY",severity:"caution",message:
+      "Atmospheric drag is removing orbital energy; instantaneous semi-major-axis decay is "+
+      semiMajorAxisRateMps.toFixed(4)+" m/s (approximately "+(semiMajorAxisRateMps*periodS).toFixed(1)+" m per current orbital period)."});
+  }
+  if(stagnationHeatFluxWm2!==null&&stagnationHeatFluxWm2>0){
+    warnings.push({code:"ATMOSPHERIC_HEATING_ACTIVE",severity:"information",message:
+      "Calculated Sutton–Graves stagnation heating is "+(stagnationHeatFluxWm2/1e4).toFixed(2)+
+      " W/cm²; this is an engineering estimate, not a TPS-limit or vehicle-safety assessment."});
+  }
+  return warnings;
+}

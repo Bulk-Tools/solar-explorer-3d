@@ -6,6 +6,8 @@ export interface AtmosphericState {
 }
 interface Layer { readonly baseAltitudeM:number; readonly baseTemperatureK:number; readonly lapseRateKPerM:number; readonly basePressurePa:number; }
 const G0=9.80665, R_AIR=287.05287;
+/** NASA-TM-111566 Orbiter mean aerodynamic chord, used in Kn = lambda / L. */
+export const SHUTTLE_MEAN_AERODYNAMIC_CHORD_M=12.058;
 const LAYERS:readonly Layer[]=[
  {baseAltitudeM:0,baseTemperatureK:288.15,lapseRateKPerM:-0.0065,basePressurePa:101325},
  {baseAltitudeM:11000,baseTemperatureK:216.65,lapseRateKPerM:0,basePressurePa:22632.06},

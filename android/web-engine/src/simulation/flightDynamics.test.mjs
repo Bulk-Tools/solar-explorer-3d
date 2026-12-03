@@ -113,6 +113,14 @@ test("NASA Shuttle entry drag is coupled to flight acceleration within its docum
  assert.ok(sim.currentState.accelerationMps2.y<0,"drag must oppose the +Y relative airflow");
  const atmosphere=usStandardAtmosphere(59_440);
  assert.ok(atmosphere&&atmosphere.densityKgM3>0);
+ const environment=sim.currentState.environment;
+ assert.ok(environment);
+ assert.ok(environment.dragCoefficient!==null&&environment.dragCoefficient>0);
+ assert.ok(environment.liftCoefficient!==null&&environment.liftCoefficient>0);
+ assert.ok(environment.dragAccelerationMps2.y<0);
+ assert.ok(environment.liftAccelerationMps2.z<0);
+ assert.ok(environment.stagnationHeatFluxWm2!==null&&environment.stagnationHeatFluxWm2>0);
+ assert.ok(environment.knudsenNumber<1e-3);
  const axial=spaceShuttleEntryAxialDragCoefficient(40);
  const normal=spaceShuttleEntryNormalForceCoefficient(40);
  const totalDrag=spaceShuttleEntryDragCoefficient(40);

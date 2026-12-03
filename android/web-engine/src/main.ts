@@ -13,7 +13,7 @@ import {
   type Vec3
 } from "./simulation/flightDynamics";
 import { EARTH_GRAVITY_BODY } from "./simulation/gravity.ts";
-import { evaluateOrbitalSafety } from "./simulation/flightSafety.ts";
+import { evaluateAtmosphericFlightSafety, evaluateOrbitalSafety } from "./simulation/flightSafety.ts";
 import { EARTH_MEAN_RADIUS_M, EARTH_EQUATORIAL_RADIUS_M, EARTH_GM_M3_S2, circularOrbitVelocityMps, elementsFromState } from "./simulation/orbitalMechanics.ts";
 
 // Earth radius maps to the globe 8 render units; spacecraft geometry remains presentation-scaled.
@@ -418,17 +418,28 @@ function renderTelemetry(state: FlightState): void {
   accelerationValue.textContent = format(acceleration, 3) + " m/s²";
   positionValue.textContent = format(state.positionM.x, 1) + ", " +
     format(state.positionM.y, 1) + ", " + format(state.positionM.z, 1) + " m";
-  const safetyWarnings = evaluateOrbitalSafety({ positionM: state.positionM, velocityMps: state.velocityMps,
-    frame: { referenceFrame: "Earth-centred inertial (ECI), J2000-aligned axes", timeScale: "TDB" } },
-    EARTH_GM_M3_S2, EARTH_MEAN_RADIUS_M);
+  const cartesianState = { positionM: state.positionM, velocityMps: state.velocityMps,
+    frame: { referenceFrame: "Earth-centred inertial (ECI), J2000-aligned axes", timeScale: "TDB" } as const };
+  const safetyWarnings = [
+    ...evaluateOrbitalSafety(cartesianState, EARTH_GM_M3_S2, EARTH_MEAN_RADIUS_M),
+    ...(state.environment ? evaluateAtmosphericFlightSafety(cartesianState, EARTH_GM_M3_S2,
+      state.environment.dragAccelerationMps2, state.environment.stagnationHeatFluxWm2) : [])
+  ];
   requireElement<HTMLElement>("#flight-warning").textContent = safetyWarnings.length > 0
     ? safetyWarnings.map((warning) => warning.severity.toUpperCase() + " · " + warning.message).join(" | ")
-    : "ORBITAL SAFETY: NO TWO-BODY SURFACE-INTERSECTION WARNING";
+    : "NO CURRENTLY MODELLED ORBITAL OR ATMOSPHERIC WARNING";
   requireElement<HTMLElement>("#altitude-value").textContent = format(altitudeM / 1000, 2) + " km";
   requireElement<HTMLElement>("#periapsis-value").textContent = format(periapsisM / 1000, 2) + " km";
   requireElement<HTMLElement>("#apoapsis-value").textContent = Number.isFinite(apoapsisM) ? format(apoapsisM / 1000, 2) + " km" : "UNBOUND";
   requireElement<HTMLElement>("#inclination-value").textContent = format(inclinationDeg, 3) + "°";
   requireElement<HTMLElement>("#eccentricity-value").textContent = format(orbit.eccentricity, 6);
+  const environment = state.environment;
+  requireElement<HTMLElement>("#atmos-density-value").textContent = environment ? environment.densityKgM3.toExponential(2)+" kg/m³" : "OUTSIDE MODEL";
+  requireElement<HTMLElement>("#atmos-pressure-value").textContent = environment ? environment.pressurePa.toExponential(2)+" Pa" : "—";
+  requireElement<HTMLElement>("#atmos-temp-value").textContent = environment ? format(environment.temperatureK,1)+" K" : "—";
+  requireElement<HTMLElement>("#mach-value").textContent = environment ? format(environment.machNumber,2) : "—";
+  requireElement<HTMLElement>("#heat-flux-value").textContent = environment?.stagnationHeatFluxWm2 !== null && environment?.stagnationHeatFluxWm2 !== undefined
+    ? format(environment.stagnationHeatFluxWm2/1e4,2)+" W/cm²" : "NOT MODELLED";
   attitudeValue.textContent = format(euler.z * degrees, 1) + "° / " +
     format(euler.x * degrees, 1) + "° / " + format(euler.y * degrees, 1) + "°";
   propellantValue.textContent = format(state.propellantKg, 1) + " kg";
@@ -456,6 +467,12 @@ function renderTelemetry(state: FlightState): void {
       "RCS " + format(state.rcsForceN, 1) + " N",
       "FUEL " + format(state.propellantKg, 1) + " kg",
       propulsionStatus.textContent
+    ]},
+    { title: "ATMOSPHERE / AEROTHERMAL", lines: [
+      environment ? "DENSITY " + environment.densityKgM3.toExponential(2) + " kg/m3" : "DENSITY NOT MODELLED",
+      environment ? "MACH " + format(environment.machNumber,2) + " · AoA " + format(environment.angleOfAttackDeg,1) + " deg" : "OUTSIDE ATMOSPHERE MODEL",
+      environment?.stagnationHeatFluxWm2 !== null && environment?.stagnationHeatFluxWm2 !== undefined
+        ? "STAGNATION HEAT " + format(environment.stagnationHeatFluxWm2/1e4,2) + " W/cm2" : "HEAT FLUX NOT MODELLED"
     ]}
   ]);
 }
