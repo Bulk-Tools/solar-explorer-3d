@@ -44,17 +44,18 @@ export class CameraController {
 
   update(spacecraft: THREE.Object3D): void {
     if (this.mode === "cockpit") {
-      this.camera.position.copy(
-        spacecraft.localToWorld(new THREE.Vector3(0, 0.2, -1.08))
-      );
-      this.camera.up.copy(spacecraft.localToWorld(new THREE.Vector3(0, 1, -1.08))
-        .sub(this.camera.position).normalize());
+      const visualScale = spacecraft.getWorldScale(new THREE.Vector3()).x;
+      const cockpitAnchor = new THREE.Vector3(0, 0.2, -1.08).multiplyScalar(visualScale);
+      this.camera.position.copy(spacecraft.localToWorld(cockpitAnchor.clone()));
+      this.camera.up.copy(spacecraft.localToWorld(
+        new THREE.Vector3(0, 1, -1.08).multiplyScalar(visualScale)
+      ).sub(this.camera.position).normalize());
       const forward = new THREE.Vector3(
         Math.sin(this.yaw) * Math.cos(this.pitch) * 40,
         Math.sin(this.pitch) * 40,
         -Math.cos(this.yaw) * Math.cos(this.pitch) * 40
       );
-      this.camera.lookAt(spacecraft.localToWorld(new THREE.Vector3(0, 0.2, -1.08).add(forward)));
+      this.camera.lookAt(spacecraft.localToWorld(cockpitAnchor.add(forward)));
       return;
     }
 
@@ -74,9 +75,12 @@ export class CameraController {
       return;
     }
 
+    // Keep camera framing in scene units even though the rendered craft is presentation-scaled.
+    const visualScale = spacecraft.getWorldScale(new THREE.Vector3()).x;
+    const inverseScale = 1 / Math.max(visualScale, 1e-6);
     // Chase, inspection and surface views intentionally remain spacecraft-relative.
-    const lookTarget = spacecraft.localToWorld(new THREE.Vector3(0, -1.35, -0.8));
-    this.camera.position.copy(spacecraft.localToWorld(offset));
+    const lookTarget = spacecraft.localToWorld(new THREE.Vector3(0, -1.35, -0.8).multiplyScalar(inverseScale));
+    this.camera.position.copy(spacecraft.localToWorld(offset.multiplyScalar(inverseScale)));
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(lookTarget);
   }

@@ -3,6 +3,9 @@ import { MAIN_ENGINE_BELL_POSITIONS } from "./mainEngineLayout";
 
 export type SpacecraftId = "space-shuttle" | "deep-space-shuttle";
 
+/** Presentation-only scale: physics remains in SI units and is never scaled. */
+export const SPACECRAFT_PRESENTATION_SCALE = 0.05;
+
 export interface SpacecraftVisual {
   id: SpacecraftId;
   displayName: string;
@@ -344,6 +347,7 @@ function createOrbiter(id: SpacecraftId): THREE.Group {
 
 export function createSpacecraft(id: SpacecraftId): SpacecraftVisual {
   const root = createOrbiter(id);
+  root.scale.setScalar(SPACECRAFT_PRESENTATION_SCALE);
   const instrumentScreens: Array<{ canvas: HTMLCanvasElement; texture: THREE.CanvasTexture }> = [];
   const cockpitInterior = createCockpitInterior(id, instrumentScreens);
   root.add(cockpitInterior);
