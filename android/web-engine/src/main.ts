@@ -471,8 +471,10 @@ function animate(): void {
     simulation.previousState, simulation.currentState, simulation.interpolationAlpha
   );
   applyFlightState(displayState);
-  earth.rotation.z += frameDeltaS * EARTH_ROTATION_RATE_RAD_S;
-  earthClouds.rotation.z += frameDeltaS * EARTH_ROTATION_RATE_RAD_S;
+  // rotation.y is the local spin axis after the globe's rotation.x = PI/2 pole alignment.
+  // This is presentation-only; the ECI physics frame is never rotated.
+  earth.rotation.y += frameDeltaS * EARTH_ROTATION_RATE_RAD_S;
+  earthClouds.rotation.y += frameDeltaS * EARTH_ROTATION_RATE_RAD_S;
   stars.rotation.y += frameDeltaS * 0.00035;
   cameraController.update(activeSpacecraft.root);
   telemetryAccumulatorS += frameDeltaS;

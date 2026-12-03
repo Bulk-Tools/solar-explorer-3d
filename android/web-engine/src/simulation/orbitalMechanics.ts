@@ -90,12 +90,10 @@ export function elementsFromState(state: CartesianState, muM3S2:number): Kepleri
   }
   let meanAnomalyRad:number|null=null;
   if(conicType==="elliptic"){
-    const a=semiMajorAxisM as number;
     const E=2*Math.atan2(Math.sqrt(1-eccentricity)*Math.sin(trueAnomalyRad/2),
       Math.sqrt(1+eccentricity)*Math.cos(trueAnomalyRad/2));
     meanAnomalyRad=E-eccentricity*Math.sin(E);
     if(meanAnomalyRad<0)meanAnomalyRad+=2*Math.PI;
-    void a;
   } else if(conicType==="hyperbolic"){
     const q=Math.sqrt((eccentricity-1)/(eccentricity+1))*Math.tan(trueAnomalyRad/2);
     const H=2*Math.atanh(q);
