@@ -1,8 +1,50 @@
-# solar-explorer-3d
-Solar Explorer 3D — interactive, physics-driven 3D spaceflight and Solar System exploration simulator for Android.
+# Solar Explorer 3D
 
-## Project docs
+Solar Explorer 3D is an interactive, physics-driven 3D spaceflight and Solar
+System exploration simulator for Android.
 
-- [Master Engineering Specification](docs/MASTER_SPEC.md) — the full Parts 1–20 spec for Solar Explorer 3D.
-- [Android CI workflow](.github/workflows/android-ci.yml) — builds the debug APK, runs unit tests, then emulator tests; signs the release APK on main.
-- [Muse repair workflow](.github/workflows/muse-repair.yml) — manual dispatch only; repairs `feature/*` and `muse/*` branches, never `main`. Needs the `META_API_KEY` secret (paid Meta API key) before it can run.
+## Project specification
+
+- [Master Engineering Specification](docs/MASTER_SPEC.md) — authoritative
+  product, physics, astronomy, rendering, performance and validation requirements.
+- [Architecture](docs/ARCHITECTURE.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Testing strategy](docs/TESTING.md)
+- [Development ledger](docs/DEVELOPMENT_LEDGER.md)
+
+## Android project
+
+The Android Gradle project is in `android/`. The native host is Kotlin. The
+offline web engine is strict TypeScript with Three.js, bundled into Android
+assets by Vite. SQLite stores structured local metadata.
+
+### Requirements
+
+- JDK 17
+- Android SDK with API 35
+- Node.js 22 or later
+- Android platform tools for emulator/device testing
+
+### Build
+
+    cd android
+    chmod +x ./gradlew
+    ./gradlew testDebugUnitTest assembleDebug
+
+The Gradle build installs pinned web-engine dependencies, type-checks
+TypeScript and bundles the local Three.js application before Android packaging.
+
+### Emulator tests
+
+    ./gradlew connectedDebugAndroidTest
+
+## Security and signing
+
+The application ID is permanently `com.solar.explorer3d`. The release signing
+identity is managed through GitHub Actions Secrets. Never commit a keystore,
+password, token, local.properties file or secret value.
+
+## Development status
+
+The initial shuttle and Earth are visual placeholders. This foundation is not
+the completed simulator. No user release APK is available yet.

@@ -1,14 +1,5 @@
 # Solar Explorer 3D — Android CI
-# Adapted from the starter workflow ChatGPT supplied in the project chat
-# (share 6b1109db, 3 Dec 2026) for the real repo Bulk-Tools/solar-explorer-3d.
-# Application ID: com.solar.explorer3d. Gradle project: android/, module app.
-# - Unit tests run first, on every push/PR.
-# - The emulator (API 35, x86_64) runs ONLY for instrumented tests.
-# - The release job signs the release APK with the repo secrets
-#   RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS,
-#   RELEASE_KEY_PASSWORD (secret NAMES only — no values in this file).
-# NOTE: CI only goes green once the Android project exists in android/.
-# Step 3 only adds the workflow; the code lands in a later step.
+# Android project: android/ ; app module: app ; applicationId: com.solar.explorer3d
 
 name: Solar Explorer 3D - Android CI
 
@@ -30,17 +21,22 @@ jobs:
   build-and-test:
     name: Build and Android emulator test
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
 
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -54,15 +50,12 @@ jobs:
       - name: Prepare diagnostic folders
         if: always()
         run: |
-          mkdir -p test-results/adb
-          mkdir -p test-results/screenshots
-          mkdir -p test-results/reports
+          mkdir -p test-results/adb test-results/screenshots test-results/reports
 
       - name: Enable KVM
         run: |
           if [ -e /dev/kvm ]; then
-            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
-              | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'               | sudo tee /etc/udev/rules.d/99-kvm4all.rules
             sudo udevadm control --reload-rules
             sudo udevadm trigger --name-match=kvm
           else
@@ -84,51 +77,31 @@ jobs:
             -no-boot-anim
             -no-snapshot
           script: |
-            set +e
-
-            mkdir -p test-results/adb
-            mkdir -p test-results/screenshots
+            set -e
+            mkdir -p test-results/adb test-results/screenshots
 
             adb devices
-            adb shell getprop ro.build.version.sdk \
-              > test-results/adb/android-api.txt
+            adb shell getprop ro.build.version.sdk > test-results/adb/android-api.txt
 
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            INSTALL_STATUS=$?
+            adb shell monkey -p com.solar.explorer3d 1
+            sleep 20
 
-            if [ "$INSTALL_STATUS" -eq 0 ]; then
-              adb shell monkey -p com.solar.explorer3d 1
-              sleep 20
+            adb shell screencap -p /sdcard/solar-explorer.png
+            adb pull /sdcard/solar-explorer.png test-results/screenshots/initial-launch.png
 
-              adb shell screencap -p /sdcard/solar-explorer.png
-              adb pull /sdcard/solar-explorer.png \
-                test-results/screenshots/initial-launch.png
+            adb shell dumpsys gfxinfo com.solar.explorer3d > test-results/adb/gfxinfo.txt
+            adb shell dumpsys meminfo com.solar.explorer3d > test-results/adb/memory.txt
+            adb logcat -d -v time > test-results/adb/logcat.txt
 
-              adb shell dumpsys gfxinfo com.solar.explorer3d \
-                > test-results/adb/gfxinfo.txt
-
-              adb shell dumpsys meminfo com.solar.explorer3d \
-                > test-results/adb/memory.txt
-            fi
-
-            adb logcat -d -v time \
-              > test-results/adb/logcat.txt
-
-            cd android
-            ./gradlew connectedDebugAndroidTest
-            TEST_STATUS=$?
-
-            cd ..
-            exit "$TEST_STATUS"
+            cd android && ./gradlew connectedDebugAndroidTest
 
       - name: Collect Gradle reports
         if: always()
         run: |
           mkdir -p test-results/reports
-          cp -r android/app/build/reports \
-            test-results/reports/gradle 2>/dev/null || true
-          cp -r android/app/build/outputs/androidTest-results \
-            test-results/reports/instrumentation 2>/dev/null || true
+          cp -r android/app/build/reports test-results/reports/gradle 2>/dev/null || true
+          cp -r android/app/build/outputs/androidTest-results test-results/reports/instrumentation 2>/dev/null || true
 
       - name: Upload APK and test evidence
         if: always()
@@ -147,12 +120,12 @@ jobs:
     name: Sign release APK
     runs-on: ubuntu-latest
     needs: build-and-test
-    if: github.ref == 'refs/heads/main' && secrets.RELEASE_KEYSTORE_BASE64 != ''
+    if: github.ref == 'refs/heads/main'
     timeout-minutes: 30
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -160,22 +133,30 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Decode release keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
         run: |
-          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "$GITHUB_WORKSPACE/release.keystore"
+          test -n "$RELEASE_KEYSTORE_BASE64"
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/solar-explorer-3d.keystore"
 
       - name: Build and sign release APK
         working-directory: android
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleRelease \
-            -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/release.keystore" \
-            -Pandroid.injected.signing.store.password="${{ secrets.RELEASE_KEYSTORE_PASSWORD }}" \
-            -Pandroid.injected.signing.key.alias="${{ secrets.RELEASE_KEY_ALIAS }}" \
-            -Pandroid.injected.signing.key.password="${{ secrets.RELEASE_KEY_PASSWORD }}"
+          ./gradlew assembleRelease             -Pandroid.injected.signing.store.file="$RUNNER_TEMP/solar-explorer-3d.keystore"             -Pandroid.injected.signing.store.password="$RELEASE_KEYSTORE_PASSWORD"             -Pandroid.injected.signing.key.alias="$RELEASE_KEY_ALIAS"             -Pandroid.injected.signing.key.password="$RELEASE_KEY_PASSWORD"
 
       - name: Upload signed release APK
         uses: actions/upload-artifact@v4
