@@ -39,3 +39,17 @@ The production web build runs strict TypeScript checking before Vite bundles the
 - Device performance: frame time, memory, thermal state, storage and battery.
 
 Never weaken a scientific tolerance merely to make CI pass.
+
+
+## Milestone 4 web tests
+
+The Node built-in test suite now includes:
+- Earth and solar point-mass acceleration against GM/r².
+- Linear superposition and low-Earth-orbit source ranking.
+- Escape velocity, Cartesian/Keplerian conversion, circular propagation,
+  circularization delta-v and Hohmann transfer checks.
+- US Standard Atmosphere sea-level density, altitude trend and bounded domain.
+- Drag direction and integration of Earth gravity into the flight state.
+
+Run with `cd android/web-engine && npm test`. The physical Samsung Galaxy A16
+30 FPS target and visual Earth validation are not established by CI tests.

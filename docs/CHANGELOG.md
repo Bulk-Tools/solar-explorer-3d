@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Milestone 4 — in progress
+- Added Earth-centred Newtonian point-mass gravity to the authoritative fixed-step flight state.
+- Added two-body Keplerian state conversion and propagation for elliptic, parabolic and hyperbolic conics.
+- Added escape velocity, circular-orbit speed, circularization delta-v, Hohmann transfer and CR3BP triangular L4/L5 helpers.
+- Added bounded US Standard Atmosphere 1976 lower-atmosphere and aerodynamic drag calculations.
+- Started the interactive scenario in a 400 km circular Earth orbit and added computed orbital telemetry.
+- Full atmospheric coupling, Earth imagery, multi-body ephemerides and target-device performance validation remain pending.
+
 ### Added
 - Deterministic 120 Hz six-degree-of-freedom spacecraft dynamics.
 - Quaternion attitude integration and rigid-body gyroscopic torque.

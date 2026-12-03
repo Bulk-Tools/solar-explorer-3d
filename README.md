@@ -46,5 +46,9 @@ password, token, local.properties file or secret value.
 
 ## Development status
 
-The initial shuttle and Earth are visual placeholders. This foundation is not
-the completed simulator. No user release APK is available yet.
+Milestones 1–3 are merged. Milestone 4 is under implementation on
+`feature/milestones-4-5-6`: Earth-centred Newtonian gravity, Keplerian orbit
+calculations and a bounded US Standard Atmosphere model are being added.
+The Earth rendering and spacecraft visual scale remain approximations; target-
+phone performance and complete Earth re-entry validation are still pending.
+No user release APK is available.

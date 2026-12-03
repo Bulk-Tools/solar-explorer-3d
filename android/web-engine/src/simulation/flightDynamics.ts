@@ -1,7 +1,8 @@
+import { totalGravitationalAcceleration, type GravityBody } from "./gravity";
 /**
  * Deterministic 6DOF rigid-body flight dynamics. SI units throughout.
  * Body axes: +X starboard, +Y up, -Z forward. Quaternion maps body to inertial.
- * This milestone excludes gravity, atmosphere, collisions, thermal and radiation.
+ * Gravity is supplied by ephemeris-positioned point-mass sources; atmosphere is separate.
  */
 export interface Vec3 { readonly x:number; readonly y:number; readonly z:number; }
 export interface Quaternion { readonly w:number; readonly x:number; readonly y:number; readonly z:number; }
@@ -107,15 +108,15 @@ function validateConfig(c:SpacecraftConfig):void{
  const nonnegative=[c.propellantCapacityKg,c.engineMaxThrustN,c.rcsMaxForceN,c.rcsMaxTorqueNm];
  if(nonnegative.some(v=>!Number.isFinite(v)||v<0))throw new Error("Propellant and actuator limits cannot be negative.");
 }
-export function createInitialFlightState(c:SpacecraftConfig,positionM:Vec3=ZERO_VECTOR):FlightState{
+export function createInitialFlightState(c:SpacecraftConfig,positionM:Vec3=ZERO_VECTOR,velocityMps:Vec3=ZERO_VECTOR):FlightState{
  validateConfig(c);
- return{positionM:{...positionM},velocityMps:ZERO_VECTOR,accelerationMps2:ZERO_VECTOR,
+ return{positionM:{...positionM},velocityMps:{...velocityMps},accelerationMps2:ZERO_VECTOR,
  orientation:IDENTITY_QUATERNION,angularVelocityRadPerSec:ZERO_VECTOR,
  angularAccelerationRadPerSec2:ZERO_VECTOR,propellantKg:c.propellantCapacityKg,
  massKg:c.dryMassKg+c.propellantCapacityKg,simulationTimeS:0,
  mainThrustN:0,rcsForceN:0,controlTorqueNm:ZERO_VECTOR};
 }
-export function stepFlight(state:FlightState,input:FlightControls,c:SpacecraftConfig,dt:number):FlightState{
+export function stepFlight(state:FlightState,input:FlightControls,c:SpacecraftConfig,dt:number,gravityBodies:readonly GravityBody[]=[]):FlightState{
  validateConfig(c);
  if(!Number.isFinite(dt)||dt<=0||dt>.25)throw new Error("Physics timestep must be in (0, 0.25] seconds.");
  const controls=normalizeControls(input);
@@ -136,7 +137,9 @@ export function stepFlight(state:FlightState,input:FlightControls,c:SpacecraftCo
 
  // Main engine thrust is along body -Z. Convert body force to inertial frame.
  const forceBody=add({x:0,y:0,z:-mainThrust},rcs);
- const acceleration=mul(rotateBodyVectorToWorld(state.orientation,forceBody),1/averageMass);
+ const thrustAcceleration=mul(rotateBodyVectorToWorld(state.orientation,forceBody),1/averageMass);
+ const gravityAcceleration=totalGravitationalAcceleration(state.positionM,gravityBodies);
+ const acceleration=add(thrustAcceleration,gravityAcceleration);
  const velocity=add(state.velocityMps,mul(acceleration,dt));
  const position=add(state.positionM,mul(velocity,dt));
 
@@ -175,8 +178,9 @@ export class FixedStepFlightSimulation{
  readonly config:SpacecraftConfig;
  private previous:FlightState;
  private current:FlightState;
- constructor(config:SpacecraftConfig,initialState:FlightState=createInitialFlightState(config)){
-  validateConfig(config);this.config=config;this.previous=initialState;this.current=initialState;
+ private readonly gravityBodies:readonly GravityBody[];
+ constructor(config:SpacecraftConfig,initialState:FlightState=createInitialFlightState(config),gravityBodies:readonly GravityBody[]=[]){
+  validateConfig(config);this.config=config;this.gravityBodies=gravityBodies;this.previous=initialState;this.current=initialState;
  }
  get previousState():FlightState{return this.previous;}
  get currentState():FlightState{return this.current;}
@@ -189,7 +193,7 @@ export class FixedStepFlightSimulation{
   let steps=0;
   while(this.accumulator+1e-12>=FIXED_PHYSICS_STEP_S&&steps<30){
    this.previous=this.current;
-   this.current=stepFlight(this.current,this.controls,this.config,FIXED_PHYSICS_STEP_S);
+   this.current=stepFlight(this.current,this.controls,this.config,FIXED_PHYSICS_STEP_S,this.gravityBodies);
    this.accumulator-=FIXED_PHYSICS_STEP_S;steps++;
   }
   return steps;

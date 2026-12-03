@@ -5,14 +5,26 @@ import { MAIN_ENGINE_BELL_POSITIONS } from "./spacecraft/mainEngineLayout";
 import {
   FixedStepFlightSimulation,
   SPACECRAFT_CONFIGS,
+  createInitialFlightState,
   interpolateFlightState,
   magnitude,
   type FlightControls,
   type FlightState,
   type Vec3
 } from "./simulation/flightDynamics";
+import { EARTH_GRAVITY_BODY } from "./simulation/gravity";
+import { EARTH_EQUATORIAL_RADIUS_M, EARTH_GM_M3_S2, circularOrbitVelocityMps, elementsFromState } from "./simulation/orbitalMechanics";
 
-const METRES_TO_SCENE_UNITS = 0.135;
+// Earth radius maps to the globe 8 render units; spacecraft geometry remains presentation-scaled.
+const METRES_TO_SCENE_UNITS = 8 / EARTH_EQUATORIAL_RADIUS_M;
+const INITIAL_ORBIT_ALTITUDE_M = 400_000;
+const INITIAL_ORBIT_RADIUS_M = EARTH_EQUATORIAL_RADIUS_M + INITIAL_ORBIT_ALTITUDE_M;
+function initialEarthOrbitState(config: (typeof SPACECRAFT_CONFIGS)[keyof typeof SPACECRAFT_CONFIGS]): FlightState {
+  return createInitialFlightState(config,
+    { x: INITIAL_ORBIT_RADIUS_M, y: 0, z: 0 },
+    { x: 0, y: 0, z: circularOrbitVelocityMps(EARTH_GM_M3_S2, INITIAL_ORBIT_RADIUS_M) });
+}
+const EARTH_GRAVITY_SOURCES = [EARTH_GRAVITY_BODY];
 
 function requireElement<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector);
@@ -99,7 +111,7 @@ const earth = new THREE.Mesh(
   new THREE.SphereGeometry(8, 48, 32),
   new THREE.MeshStandardMaterial({ color: 0x1c5f9c, roughness: 0.92, metalness: 0.02 })
 );
-earth.position.set(-16, -4, -42);
+earth.position.set(0, 0, 0);
 scene.add(earth);
 earth.add(new THREE.Mesh(
   new THREE.SphereGeometry(8.18, 48, 32),
@@ -178,7 +190,11 @@ function updateMainEngineExhaust(visuals: readonly MainExhaustVisual[], thrustN:
 
 let activeSpacecraft: SpacecraftVisual = createSpacecraft("deep-space-shuttle");
 let mainEngineExhaust = createMainEngineExhaust(activeSpacecraft.root);
-let simulation = new FixedStepFlightSimulation(SPACECRAFT_CONFIGS["deep-space-shuttle"]);
+let simulation = new FixedStepFlightSimulation(
+  SPACECRAFT_CONFIGS["deep-space-shuttle"],
+  initialEarthOrbitState(SPACECRAFT_CONFIGS["deep-space-shuttle"]),
+  EARTH_GRAVITY_SOURCES
+);
 let controls: FlightControls = {
   throttle: 0,
   translation: { x: 0, y: 0, z: 0 },
@@ -224,7 +240,9 @@ function selectSpacecraft(id: SpacecraftId): void {
   disposeObject(activeSpacecraft.root);
   activeSpacecraft = createSpacecraft(id);
   mainEngineExhaust = createMainEngineExhaust(activeSpacecraft.root);
-  simulation = new FixedStepFlightSimulation(SPACECRAFT_CONFIGS[id]);
+  simulation = new FixedStepFlightSimulation(
+    SPACECRAFT_CONFIGS[id], initialEarthOrbitState(SPACECRAFT_CONFIGS[id]), EARTH_GRAVITY_SOURCES
+  );
   controls = {
     throttle: 0,
     translation: { x: 0, y: 0, z: 0 },
@@ -350,10 +368,23 @@ function renderTelemetry(state: FlightState): void {
     ), "YXZ"
   );
   const degrees = 180 / Math.PI;
+  const radiusM = magnitude(state.positionM);
+  const altitudeM = radiusM - EARTH_EQUATORIAL_RADIUS_M;
+  const orbit = elementsFromState({ positionM: state.positionM, velocityMps: state.velocityMps,
+    frame: { referenceFrame: "Earth-centred inertial (ECI), J2000-aligned axes", timeScale: "TDB" } }, EARTH_GM_M3_S2);
+  const periapsisM = orbit.semiMajorAxisM === null ? orbit.semiLatusRectumM / (1 + orbit.eccentricity) : orbit.semiMajorAxisM * (1 - orbit.eccentricity);
+  const apoapsisM = orbit.conicType === "elliptic" && orbit.semiMajorAxisM !== null
+    ? orbit.semiMajorAxisM * (1 + orbit.eccentricity) : Number.NaN;
+  const inclinationDeg = orbit.inclinationRad * 180 / Math.PI;
   speedValue.textContent = format(speed, 2) + " m/s";
   accelerationValue.textContent = format(acceleration, 3) + " m/s²";
   positionValue.textContent = format(state.positionM.x, 1) + ", " +
     format(state.positionM.y, 1) + ", " + format(state.positionM.z, 1) + " m";
+  requireElement<HTMLElement>("#altitude-value").textContent = format(altitudeM / 1000, 2) + " km";
+  requireElement<HTMLElement>("#periapsis-value").textContent = format(periapsisM / 1000, 2) + " km";
+  requireElement<HTMLElement>("#apoapsis-value").textContent = Number.isFinite(apoapsisM) ? format(apoapsisM / 1000, 2) + " km" : "UNBOUND";
+  requireElement<HTMLElement>("#inclination-value").textContent = format(inclinationDeg, 3) + "°";
+  requireElement<HTMLElement>("#eccentricity-value").textContent = format(orbit.eccentricity, 6);
   attitudeValue.textContent = format(euler.z * degrees, 1) + "° / " +
     format(euler.x * degrees, 1) + "° / " + format(euler.y * degrees, 1) + "°";
   propellantValue.textContent = format(state.propellantKg, 1) + " kg";
@@ -385,7 +416,7 @@ function renderTelemetry(state: FlightState): void {
   ]);
 }
 
-status.textContent = "6DOF FLIGHT COMPUTER ONLINE · GRAVITY MODEL PENDING";
+status.textContent = "EARTH-CENTRED INERTIAL · NEWTONIAN EARTH GRAVITY · 120 HZ";
 const clock = new THREE.Clock();
 let telemetryAccumulatorS = 0;
 function animate(): void {

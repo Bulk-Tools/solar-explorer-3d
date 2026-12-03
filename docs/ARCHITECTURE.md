@@ -53,3 +53,27 @@ Cockpit and HUD values are derived from the authoritative simulation state. Alti
 - Gravity, orbital mechanics, atmospheric forces, collisions, thermal effects, radiation and landing are not implemented in this milestone.
 - Scene scale is a presentation conversion; Three.js world units are not SI.
 - Spacecraft geometry is procedural, not CAD-accurate.
+
+
+## Milestone 4 — Earth gravity and orbital kernel
+
+- The TypeScript simulation remains authoritative for spacecraft state.
+- `simulation/gravity.ts` superposes selected point-mass sources whose position
+  vectors must share a documented inertial frame and epoch.
+- `simulation/orbitalMechanics.ts` converts Cartesian states and osculating
+  Keplerian elements, propagates two-body conics, and calculates escape,
+  circularization and Hohmann-transfer quantities.
+- The initial interactive scenario is a 400 km circular Earth orbit in an
+  Earth-centred inertial frame with J2000-aligned axes. The initial state is
+  derived from the JPL DE440 Earth GM and the circular-orbit equation.
+- Earth is the sole active gravity source in this initial scenario. Other
+  bodies require a common-epoch ephemeris before they can be added.
+- The Earth sphere uses a render radius of 8 scene units. Spacecraft geometry
+  is intentionally presentation-scaled and is not physically proportional to
+  Earth; physical state vectors remain SI. This is a known visual limitation.
+- `simulation/earthAtmosphere.ts` implements the US Standard Atmosphere 1976
+  lower-atmosphere layers through 86 km geopotential altitude and a drag
+  acceleration helper. It does not extrapolate thermospheric density.
+- Atmospheric drag, lift and heating are not yet coupled to the spacecraft
+  integrator; aerodynamic coefficients and body attitude dependence need
+  sourced configuration before they can be enabled.

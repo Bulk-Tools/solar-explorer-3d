@@ -63,3 +63,31 @@ Historical Shuttle OMS/RCS values are simulator estimates, not certified hardwar
 - Landing and terrain contact (Milestone 10).
 
 No altitude, temperature or radiation value is fabricated while its model is absent.
+
+
+## Milestone 4 — gravity and orbital mechanics
+
+- Gravity uses point-mass acceleration `a = μ (r_body-r_ship)/|r_body-r_ship|³`.
+  Every source position and spacecraft position must use the same frame and
+  epoch. The initial app scene uses Earth-centred inertial coordinates with
+  J2000-aligned axes; Earth is fixed at the ECI origin for this local model.
+- Earth GM: 398600.435507 km³/s² (JPL DE440 astrodynamic parameters,
+  converted to SI). Earth equatorial reference radius: 6378.1366 km (JPL
+  Planetary Physical Parameters). These are not interchangeable with a
+  different gravity-field GM without recording its frame/model.
+- The initial 400 km circular state uses `v = sqrt(μ/r)`. Telemetry derives
+  altitude, osculating eccentricity, inclination, periapsis and apoapsis from
+  the current ECI state. Hyperbolic states report apoapsis as unbound.
+- Supported two-body conic calculations: elliptic, parabolic and hyperbolic
+  state conversion and Kepler propagation. Hohmann transfer and tangential
+  circularization delta-v helpers are provided. These are ideal two-body
+  results, not full multi-body mission planning or Lambert targeting.
+- L4/L5 triangular points are provided only for the circular restricted
+  three-body approximation. Collinear L1/L2/L3, numerical n-body assists,
+  rendezvous and docking guidance remain unimplemented.
+- The US Standard Atmosphere 1976 helper uses geopotential altitude and is
+  explicitly bounded to 0–86 km. It is not a thermosphere model. Drag helper
+  requires externally supplied Cd, area, mass and velocity relative to air;
+  those coefficients are not currently flight-integrated.
+- Earth J2 and higher gravity harmonics are not yet enabled. Earth is currently
+  a spherical point mass in the interactive scenario.

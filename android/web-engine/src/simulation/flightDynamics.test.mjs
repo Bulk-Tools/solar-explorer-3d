@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {FixedStepFlightSimulation,SPACECRAFT_CONFIGS,createInitialFlightState,magnitude,quaternionNormalize,stepFlight} from "./flightDynamics.ts";
 import {MAIN_ENGINE_BELL_POSITIONS} from "../spacecraft/mainEngineLayout.ts";
+import {EARTH_GRAVITY_BODY} from "./gravity.ts";
+import {EARTH_EQUATORIAL_RADIUS_M,EARTH_GM_M3_S2,circularOrbitVelocityMps} from "./orbitalMechanics.ts";
 const config=SPACECRAFT_CONFIGS["deep-space-shuttle"];
 const neutral={throttle:0,translation:{x:0,y:0,z:0},rotation:{x:0,y:0,z:0}};
 test("main thrust accelerates along body -Z",()=>{
@@ -65,4 +67,14 @@ test("orbiter model defines three triangular main-engine bell positions",()=>{
   {x:-0.28,y:-0.08},{x:0,y:0.22},{x:0.28,y:-0.08}
  ]);
  assert.ok(MAIN_ENGINE_BELL_POSITIONS.every(position=>position.z===1.92));
+});
+
+test("fixed-step flight simulation applies Newtonian Earth gravity to authoritative acceleration",()=>{
+ const radius=EARTH_EQUATORIAL_RADIUS_M+400_000;
+ const speed=circularOrbitVelocityMps(EARTH_GM_M3_S2,radius);
+ const initial=createInitialFlightState(config,{x:radius,y:0,z:0},{x:0,y:0,z:speed});
+ const sim=new FixedStepFlightSimulation(config,initial,[EARTH_GRAVITY_BODY]);
+ sim.advance(1/120);
+ assert.ok(sim.currentState.accelerationMps2.x<0);
+ assert.ok(Math.abs(sim.currentState.accelerationMps2.x+EARTH_GM_M3_S2/(radius*radius))<1e-9);
 });
