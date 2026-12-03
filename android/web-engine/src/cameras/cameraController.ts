@@ -12,9 +12,9 @@ export const CAMERA_MODES: ReadonlyArray<{ id: CameraMode; label: string }> = [
 
 export class CameraController {
   private mode: CameraMode = "chase";
-  private yaw = 0.62;
-  private pitch = 0.24;
-  private distance = 9;
+  private yaw = 0;
+  private pitch = 0.12;
+  private distance = 8.2;
   private dragging = false;
   private lastX = 0;
   private lastY = 0;
@@ -27,6 +27,7 @@ export class CameraController {
     inputElement.addEventListener("pointermove", this.onPointerMove);
     inputElement.addEventListener("pointerup", this.onPointerUp);
     inputElement.addEventListener("pointercancel", this.onPointerUp);
+    inputElement.addEventListener("lostpointercapture", this.onPointerUp);
     inputElement.addEventListener("wheel", this.onWheel, { passive: false });
   }
 
@@ -36,13 +37,14 @@ export class CameraController {
 
   setMode(mode: CameraMode): void {
     this.mode = mode;
-    this.yaw = 0.62;
-    this.pitch = mode === "surface" ? 0.08 : 0.24;
-    this.distance = mode === "inspection" ? 7 : mode === "surface" ? 4.5 : 11;
+    this.yaw = 0;
+    this.pitch = mode === "surface" ? 0.08 : 0.12;
+    this.distance = mode === "inspection" ? 8.5 : mode === "surface" ? 5.5 : mode === "free" ? 10 : 8.2;
   }
 
   update(spacecraft: THREE.Object3D): void {
-    const lookTarget = spacecraft.localToWorld(new THREE.Vector3(0, 0.18, -1.2));
+    // Aim below the vehicle centre so the spacecraft stays above the lower-screen control dock.
+    const lookTarget = spacecraft.localToWorld(new THREE.Vector3(0, -1.35, -0.8));
 
     if (this.mode === "cockpit") {
       this.camera.position.copy(
@@ -50,52 +52,33 @@ export class CameraController {
       );
       this.camera.up.copy(spacecraft.localToWorld(new THREE.Vector3(0, 1, -1.08))
         .sub(this.camera.position).normalize());
-      this.camera.lookAt(
-        spacecraft.localToWorld(new THREE.Vector3(0, 0.18, -40))
+      const forward = new THREE.Vector3(
+        Math.sin(this.yaw) * Math.cos(this.pitch) * 40,
+        Math.sin(this.pitch) * 40,
+        -Math.cos(this.yaw) * Math.cos(this.pitch) * 40
       );
+      this.camera.lookAt(spacecraft.localToWorld(new THREE.Vector3(0, 0.2, -1.08).add(forward)));
       return;
     }
 
-    if (this.mode === "chase") {
-      this.camera.position.copy(
-        spacecraft.localToWorld(new THREE.Vector3(0, 3.1, 9.5))
-      );
-      this.camera.up.set(0, 1, 0);
-      this.camera.lookAt(lookTarget);
-      return;
-    }
-
-    if (this.mode === "surface") {
-      this.camera.position.copy(
-        spacecraft.localToWorld(new THREE.Vector3(0, 1.25, 5.4))
-      );
-      this.camera.up.set(0, 1, 0);
-      this.camera.lookAt(
-        spacecraft.localToWorld(new THREE.Vector3(0, 0.35, -2.4))
-      );
-      return;
-    }
-
-    const target = spacecraft.getWorldPosition(new THREE.Vector3());
     const horizontal = Math.cos(this.pitch) * this.distance;
     const offset = new THREE.Vector3(
       Math.sin(this.yaw) * horizontal,
-      Math.sin(this.pitch) * this.distance,
+      Math.sin(this.pitch) * this.distance + (this.mode === "chase" ? 2.1 : this.mode === "surface" ? 1.1 : 1.4),
       Math.cos(this.yaw) * horizontal
     );
-    if (this.mode === "free") {
-      offset.y += 1.4;
-    }
-    this.camera.position.copy(target).add(offset);
+    if (this.mode === "free") offset.y += 0.6;
+    this.camera.position.copy(spacecraft.localToWorld(offset));
     this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(target);
+    this.camera.lookAt(lookTarget);
   }
 
   private readonly onPointerDown = (event: PointerEvent): void => {
-    if (this.mode === "cockpit" || this.mode === "chase") return;
+    if (event.button !== 0 || !event.isPrimary) return;
     this.dragging = true;
     this.lastX = event.clientX;
     this.lastY = event.clientY;
+    event.preventDefault();
     this.inputElement.setPointerCapture(event.pointerId);
   };
 
@@ -106,11 +89,7 @@ export class CameraController {
     this.lastX = event.clientX;
     this.lastY = event.clientY;
     this.yaw -= deltaX * 0.006;
-    this.pitch = THREE.MathUtils.clamp(
-      this.pitch + deltaY * 0.004,
-      -1.05,
-      1.05
-    );
+    this.pitch = THREE.MathUtils.clamp(this.pitch + deltaY * 0.004, -1.05, 1.05);
   };
 
   private readonly onPointerUp = (): void => {
@@ -118,14 +97,10 @@ export class CameraController {
   };
 
   private readonly onWheel = (event: WheelEvent): void => {
-    if (this.mode === "cockpit" || this.mode === "chase") return;
+    if (this.mode === "cockpit") return;
     event.preventDefault();
     const minimum = this.mode === "surface" ? 2.8 : 4;
     const maximum = this.mode === "free" ? 36 : 22;
-    this.distance = THREE.MathUtils.clamp(
-      this.distance + event.deltaY * 0.012,
-      minimum,
-      maximum
-    );
+    this.distance = THREE.MathUtils.clamp(this.distance + event.deltaY * 0.012, minimum, maximum);
   };
 }

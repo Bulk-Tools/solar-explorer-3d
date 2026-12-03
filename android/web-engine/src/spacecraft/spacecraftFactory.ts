@@ -347,6 +347,10 @@ export function createSpacecraft(id: SpacecraftId): SpacecraftVisual {
   const instrumentScreens: Array<{ canvas: HTMLCanvasElement; texture: THREE.CanvasTexture }> = [];
   const cockpitInterior = createCockpitInterior(id, instrumentScreens);
   root.add(cockpitInterior);
+  const spacecraftFillLight = new THREE.PointLight(0x8edfff, 16, 24, 2);
+  spacecraftFillLight.position.set(0, 2.1, 1.8);
+  spacecraftFillLight.name = "spacecraft-fill-light";
+  root.add(spacecraftFillLight);
 
   return {
     id,

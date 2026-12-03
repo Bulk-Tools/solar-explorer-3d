@@ -52,6 +52,8 @@ const throttleValue = requireElement<HTMLElement>("#throttle-value");
 const cameraButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-camera-mode]"));
 const spacecraftButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-spacecraft-id]"));
 const controlButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-control-axis]"));
+const controlDock = requireElement<HTMLElement>("#control-dock");
+const dockToggle = requireElement<HTMLButtonElement>("#dock-toggle");
 
 if (cameraButtons.length !== CAMERA_MODES.length || spacecraftButtons.length !== 2 || controlButtons.length !== 12) {
   throw new Error("Expected two spacecraft, five camera modes and twelve flight controls.");
@@ -256,6 +258,12 @@ function setCameraMode(mode: CameraMode): void {
     button.setAttribute("aria-pressed", String(active));
   });
 }
+
+dockToggle.addEventListener("click", () => {
+  const collapsed = controlDock.classList.toggle("collapsed");
+  dockToggle.setAttribute("aria-expanded", String(!collapsed));
+  dockToggle.textContent = collapsed ? "SHOW CONTROLS +" : "HIDE CONTROLS −";
+});
 
 function setControls(next: FlightControls): void {
   controls = next;
