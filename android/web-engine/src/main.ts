@@ -14,7 +14,7 @@ import {
 } from "./simulation/flightDynamics";
 import { EARTH_GRAVITY_BODY } from "./simulation/gravity.ts";
 import { evaluateOrbitalSafety } from "./simulation/flightSafety.ts";
-import { EARTH_EQUATORIAL_RADIUS_M, EARTH_GM_M3_S2, circularOrbitVelocityMps, elementsFromState } from "./simulation/orbitalMechanics.ts";
+import { EARTH_MEAN_RADIUS_M, EARTH_EQUATORIAL_RADIUS_M, EARTH_GM_M3_S2, circularOrbitVelocityMps, elementsFromState } from "./simulation/orbitalMechanics.ts";
 
 // Earth radius maps to the globe 8 render units; spacecraft geometry remains presentation-scaled.
 const METRES_TO_SCENE_UNITS = 8 / EARTH_EQUATORIAL_RADIUS_M;
@@ -420,7 +420,7 @@ function renderTelemetry(state: FlightState): void {
     format(state.positionM.y, 1) + ", " + format(state.positionM.z, 1) + " m";
   const safetyWarnings = evaluateOrbitalSafety({ positionM: state.positionM, velocityMps: state.velocityMps,
     frame: { referenceFrame: "Earth-centred inertial (ECI), J2000-aligned axes", timeScale: "TDB" } },
-    EARTH_GM_M3_S2, EARTH_EQUATORIAL_RADIUS_M);
+    EARTH_GM_M3_S2, EARTH_MEAN_RADIUS_M);
   requireElement<HTMLElement>("#flight-warning").textContent = safetyWarnings.length > 0
     ? safetyWarnings.map((warning) => warning.severity.toUpperCase() + " · " + warning.message).join(" | ")
     : "ORBITAL SAFETY: NO TWO-BODY SURFACE-INTERSECTION WARNING";

@@ -75,7 +75,7 @@ No altitude, temperature or radiation value is fabricated while its model is abs
   converted to SI). Earth equatorial reference radius: 6378.1366 km (JPL
   Planetary Physical Parameters). These are not interchangeable with a
   different gravity-field GM without recording its frame/model.
-- The initial 400 km circular state uses `v = sqrt(μ/r)`. Telemetry derives
+- The initial 400 km circular, equatorial state has position on +X and tangential velocity on +Y, giving 0° inclination; it uses `v = sqrt(μ/r)`. Telemetry derives
   altitude, osculating eccentricity, inclination, periapsis and apoapsis from
   the current ECI state. Hyperbolic states report apoapsis as unbound.
 - Supported two-body conic calculations: elliptic, parabolic and hyperbolic
@@ -83,7 +83,10 @@ No altitude, temperature or radiation value is fabricated while its model is abs
   circularization delta-v helpers are provided. These are ideal two-body
   results, not full multi-body mission planning or Lambert targeting.
 - L1/L2/L3 collinear and L4/L5 triangular points are calculated in the circular
-  restricted three-body approximation.
+  restricted three-body approximation. L4/L5 coordinates are expressed in the
+  barycentric rotating frame with the primary at x = -μa, secondary at
+  x = (1-μ)a, and the system in z = 0; μ is the secondary mass ratio and a
+  is the primary-secondary separation.
 - Patched-conic gravity-assist velocity turns preserve incoming hyperbolic
   excess speed relative to the flyby body; this is not a full ephemeris-quality
   multi-body integration.

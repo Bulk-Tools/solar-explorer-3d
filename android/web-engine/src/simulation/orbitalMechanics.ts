@@ -26,6 +26,7 @@ export const EARTH_GM_M3_S2 = 3.98600435507e14;
 export const SUN_GM_M3_S2 = 1.32712440041279419e20;
 export const MOON_GM_M3_S2 = 4.902800118e12;
 export const EARTH_EQUATORIAL_RADIUS_M = 6_378_136.6;
+export const EARTH_MEAN_RADIUS_M = 6_371_008.8;
 export const ASTRONOMICAL_UNIT_M = 149_597_870_700;
 
 function add(a: Vec3, b: Vec3): Vec3 { return { x:a.x+b.x, y:a.y+b.y, z:a.z+b.z }; }
@@ -298,7 +299,12 @@ export function collinearLagrangePoints(separationM:number,secondaryMassRatio:nu
   l3:{x:root(-2,primaryX-epsilon)*separationM,y:0,z:0}};
 }
 
-/** Two-body restricted circular approximation; L4/L5 are exact in that model. */
+/**
+ * Two-body restricted circular approximation; L4/L5 are exact in that model.
+ * Returned coordinates are in the barycentric rotating frame: the primary is
+ * at x = -mu*a, the secondary at x = (1-mu)*a, and both lie in the z = 0 plane,
+ * where a is the primary-secondary separation and mu is the secondary mass ratio.
+ */
 export function triangularLagrangePoints(separationM:number, secondaryMassRatio:number):Readonly<{l4:Vec3;l5:Vec3}> {
   if(!(separationM>0)||!(secondaryMassRatio>0&&secondaryMassRatio<0.5))
     throw new RangeError("Separation and secondary mass ratio are outside the CR3BP domain.");

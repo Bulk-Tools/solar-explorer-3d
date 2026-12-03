@@ -63,11 +63,12 @@ Cockpit and HUD values are derived from the authoritative simulation state. Alti
 - `simulation/orbitalMechanics.ts` converts Cartesian states and osculating
   Keplerian elements, propagates two-body conics, and calculates escape,
   circularization and Hohmann-transfer quantities.
-- The initial interactive scenario is a 400 km circular Earth orbit in an
+- The initial interactive scenario is a 400 km circular, equatorial Earth orbit (inclination 0°) in an
   Earth-centred inertial frame with J2000-aligned axes. The initial state is
   derived from the JPL DE440 Earth GM and the circular-orbit equation.
 - Earth is the sole active gravity source in this initial scenario. Other
   bodies require a common-epoch ephemeris before they can be added.
+- The visual Earth rotation is about the aligned local `rotation.y` axis after the globe's `rotation.x = PI/2` pole alignment; this is presentation-only and never rotates the ECI physics frame.
 - The Earth sphere uses a render radius of 8 scene units. Spacecraft geometry
   is intentionally presentation-scaled and is not physically proportional to
   Earth; physical state vectors remain SI. This is a known visual limitation.

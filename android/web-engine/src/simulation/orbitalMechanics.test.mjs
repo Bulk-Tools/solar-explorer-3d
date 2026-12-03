@@ -1,12 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EARTH_GM_M3_S2, EARTH_EQUATORIAL_RADIUS_M, escapeVelocityMps, circularOrbitVelocityMps, elementsFromState, stateFromElements, propagateKeplerian, hohmannTransfer, circularizationDeltaV, propagateTwoBodyRK4, gravityAssistVelocity, collinearLagrangePoints, planClohessyWiltshireRendezvous, propagateClohessyWiltshire } from "./orbitalMechanics.ts";
+import { EARTH_GM_M3_S2, EARTH_EQUATORIAL_RADIUS_M, EARTH_MEAN_RADIUS_M, escapeVelocityMps, circularOrbitVelocityMps, elementsFromState, stateFromElements, propagateKeplerian, hohmannTransfer, circularizationDeltaV, propagateTwoBodyRK4, gravityAssistVelocity, collinearLagrangePoints, triangularLagrangePoints, planClohessyWiltshireRendezvous, propagateClohessyWiltshire } from "./orbitalMechanics.ts";
 
 const frame={referenceFrame:"Earth-centred inertial (ECI), J2000-aligned axes",timeScale:"TDB"};
 const close=(a,b,tolerance)=>assert.ok(Math.abs(a-b)<=tolerance,Math.abs(a-b)+" exceeds "+tolerance);
 
 test("Earth escape velocity at the mean radius matches JPL's 11.19 km/s value within one percent",()=>{
  close(escapeVelocityMps(EARTH_GM_M3_S2,6_371_008.4),11_186.0,112);
+});
+test("the app initial state is equatorial and circular",()=>{
+ const radius=EARTH_EQUATORIAL_RADIUS_M+400_000;
+ const state={positionM:{x:radius,y:0,z:0},
+  velocityMps:{x:0,y:circularOrbitVelocityMps(EARTH_GM_M3_S2,radius),z:0},frame};
+ const elements=elementsFromState(state,EARTH_GM_M3_S2);
+ close(elements.inclinationRad,0,1e-12);
+ close(elements.eccentricity,0,1e-12);
+});
+test("Earth mean and equatorial radii are distinct named reference values",()=>{
+ assert.equal(EARTH_MEAN_RADIUS_M,6_371_008.8);
+ assert.equal(EARTH_EQUATORIAL_RADIUS_M,6_378_136.6);
 });
 test("circular state converts to Keplerian elements and back",()=>{
  const radius=EARTH_EQUATORIAL_RADIUS_M+400_000, speed=circularOrbitVelocityMps(EARTH_GM_M3_S2,radius);
@@ -90,4 +102,16 @@ test("Clohessy-Wiltshire two-impulse rendezvous targets zero relative position a
  close(Math.hypot(atTarget.positionM.x,atTarget.positionM.y,atTarget.positionM.z),0,1e-6);
  close(Math.hypot(atTarget.velocityMps.x+burns.arrivalDeltaVMps.x,
   atTarget.velocityMps.y+burns.arrivalDeltaVMps.y,atTarget.velocityMps.z+burns.arrivalDeltaVMps.z),0,1e-8);
+});
+
+test("Earth-Moon triangular Lagrange points use barycentric rotating coordinates",()=>{
+ const separation=384_400_000,mu=0.0121505856;
+ const points=triangularLagrangePoints(separation,mu);
+ const expectedX=separation*(0.5-mu),expectedY=separation*Math.sqrt(3)/2;
+ close(points.l4.x,expectedX,1);
+ close(points.l4.y,expectedY,1);
+ close(points.l5.x,expectedX,1);
+ close(points.l5.y,-expectedY,1);
+ close(points.l4.z,0,0);
+ close(points.l5.z,0,0);
 });
