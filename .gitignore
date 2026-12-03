@@ -1,0 +1,36 @@
+# Android / Gradle
+.gradle/
+**/build/
+**/.gradle/
+local.properties
+**/local.properties
+*.iml
+
+# Signing material and secrets — NEVER commit these
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.key
+.env
+.env.*
+!.env.example
+secrets/
+**/secrets/
+
+# Node / TypeScript
+node_modules/
+**/node_modules/
+npm-debug.log*
+dist/
+coverage/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Runtime / test output
+test-results/
+*.log
