@@ -81,14 +81,37 @@ export function suttonGravesStagnationHeatFluxWm2(
 
 
 /**
- * Shuttle Orbiter hypersonic-continuum axial force coefficient from the
- * flight-derived NASA TM-111566 model, equation (3). Valid only for
- * 35–45 deg angle of attack; null means do not extrapolate beyond the source
- * model's documented envelope. Coefficient uses the 249.9 m² Orbiter reference area.
+ * Shuttle Orbiter hypersonic-continuum axial force coefficient from NASA
+ * TM-111566 equation (3). Valid only for 35–45 deg angle of attack.
  */
 export function spaceShuttleEntryAxialDragCoefficient(angleOfAttackDeg:number):number|null {
   if(!Number.isFinite(angleOfAttackDeg)||angleOfAttackDeg<35||angleOfAttackDeg>45)return null;
   const a=angleOfAttackDeg;
   const coefficient=5.86689e-7*a*a*a-6.72027e-5*a*a+3.32044e-3*a-0.0086314;
   return coefficient>0?coefficient:null;
+}
+
+/**
+ * Shuttle Orbiter hypersonic-continuum normal-force coefficient from NASA
+ * TM-111566 equation (2), on the same 35–45 deg angle-of-attack envelope.
+ */
+export function spaceShuttleEntryNormalForceCoefficient(angleOfAttackDeg:number):number|null {
+  if(!Number.isFinite(angleOfAttackDeg)||angleOfAttackDeg<35||angleOfAttackDeg>45)return null;
+  const a=angleOfAttackDeg;
+  const coefficient=-9.25704e-5*a*a+5.23808e-2*a-0.839782;
+  return coefficient>0?coefficient:null;
+}
+
+/**
+ * Flow-aligned drag coefficient from the axial and normal force projections:
+ * Cd = Ca cos(alpha) + Cn sin(alpha). This includes the normal-force
+ * contribution to drag; the perpendicular normal-force (lift) component is
+ * not applied by the current point-mass flight integrator.
+ */
+export function spaceShuttleEntryDragCoefficient(angleOfAttackDeg:number):number|null {
+  const axial=spaceShuttleEntryAxialDragCoefficient(angleOfAttackDeg);
+  const normal=spaceShuttleEntryNormalForceCoefficient(angleOfAttackDeg);
+  if(axial===null||normal===null)return null;
+  const alphaRad=angleOfAttackDeg*Math.PI/180;
+  return axial*Math.cos(alphaRad)+normal*Math.sin(alphaRad);
 }

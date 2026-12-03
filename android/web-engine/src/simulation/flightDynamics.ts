@@ -1,5 +1,5 @@
 import { totalGravitationalAcceleration, type GravityBody } from "./gravity.ts";
-import { aerodynamicDragAcceleration, spaceShuttleEntryAxialDragCoefficient, usStandardAtmosphere } from "./earthAtmosphere.ts";
+import { aerodynamicDragAcceleration, spaceShuttleEntryDragCoefficient, usStandardAtmosphere } from "./earthAtmosphere.ts";
 /**
  * Deterministic 6DOF rigid-body flight dynamics. SI units throughout.
  * Body axes: +X starboard, +Y up, -Z forward. Quaternion maps body to inertial.
@@ -157,7 +157,8 @@ export function stepFlight(state:FlightState,input:FlightControls,c:SpacecraftCo
    const cosineAlpha=clamp(dot(bodyForwardWorld,mul(state.velocityMps,1/airspeed)),-1,1);
    const alphaDeg=Math.acos(cosineAlpha)*180/Math.PI;
    // NASA's flight-derived coefficient is for Mach 15–30, 35–45 deg AoA.
-   const dragCoefficient=mach>=15&&mach<=30?spaceShuttleEntryAxialDragCoefficient(alphaDeg):null;
+   // NASA TM-111566 Ca and Cn are projected into flow-aligned Cd; the perpendicular normal-force (lift) component is omitted.
+   const dragCoefficient=mach>=15&&mach<=30?spaceShuttleEntryDragCoefficient(alphaDeg):null;
    if(dragCoefficient!==null){
     aerodynamicAcceleration=aerodynamicDragAcceleration(state.velocityMps,atmosphere.densityKgM3,
      dragCoefficient,aeroConfig.referenceAreaM2,averageMass);

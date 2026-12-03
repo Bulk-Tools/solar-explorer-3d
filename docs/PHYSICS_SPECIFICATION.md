@@ -97,7 +97,7 @@ No altitude, temperature or radiation value is fabricated while its model is abs
   future work.
 - Lambert targeting and full n-body assists remain unimplemented.
 - The US Standard Atmosphere 1976 helper uses geopotential altitude and is
-  explicitly bounded to 0–86 km. It is not a thermosphere model. The Shuttle flight model now couples axial drag using NASA TM-111566 equation (3), with the report's 249.9 m² reference area. The coefficient fit is used only at Mach 15–30 and angle of attack 35–45°; unsupported conditions return no aerodynamic force rather than extrapolating. This model omits normal force, control-surface deflections, rarefied-flow bridging, winds and thermosphere effects.
+  explicitly bounded to 0–86 km. It is not a thermosphere model. The Shuttle flight model couples flow-aligned drag using the NASA TM-111566 hypersonic-continuum axial and normal coefficient fits (equations (3) and (2), respectively), with the report's 249.9 m² reference area. It computes Cd = Ca cos(alpha) + Cn sin(alpha), including the normal-force contribution projected into drag. The coefficient fits are used only at Mach 15–30 and angle of attack 35–45°; unsupported conditions return no aerodynamic force rather than extrapolating. The perpendicular normal-force (lift) component, control-surface deflections, rarefied-flow bridging, winds and thermosphere effects remain unmodelled. Source: NASA-TM-111566, *Rarefied-Flow Shuttle Aerodynamics Flight Model* (1994), https://ntrs.nasa.gov/api/citations/19960023958/downloads/19960023958.pdf.
 - Earth J2 and higher gravity harmonics are not yet enabled. Earth is currently
   a spherical point mass in the interactive scenario.
 
