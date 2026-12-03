@@ -1,0 +1,23 @@
+#!/usr/bin/env sh
+# Gradle Wrapper bootstrap for Solar Explorer 3D.
+# The upstream wrapper JAR is stored as base64 text and decoded on demand.
+set -eu
+APP_HOME=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+WRAPPER_DIR="$APP_HOME/gradle/wrapper"
+WRAPPER_JAR="$WRAPPER_DIR/gradle-wrapper.jar"
+WRAPPER_B64="$WRAPPER_DIR/gradle-wrapper.jar.base64"
+
+if [ ! -f "$WRAPPER_JAR" ]; then
+    if [ ! -f "$WRAPPER_B64" ]; then
+        echo "Missing Gradle wrapper JAR payload: $WRAPPER_B64" >&2
+        exit 1
+    fi
+    if ! base64 -d "$WRAPPER_B64" > "$WRAPPER_JAR.tmp"; then
+        rm -f "$WRAPPER_JAR.tmp"
+        echo "Could not decode Gradle wrapper JAR." >&2
+        exit 1
+    fi
+    mv "$WRAPPER_JAR.tmp" "$WRAPPER_JAR"
+fi
+
+exec java -classpath "$WRAPPER_JAR" org.gradle.wrapper.GradleWrapperMain "$@"
