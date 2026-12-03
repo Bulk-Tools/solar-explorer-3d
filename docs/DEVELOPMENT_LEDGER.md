@@ -45,13 +45,23 @@
 
 ## Verification and limitations
 
-- CI for this Milestone 4 push: pending.
+- Equatorial initial-state and barycentric Earth–Moon L4/L5 coordinate tests were added. A 400 km one-period fixed-step orbit-hold acceptance test was added; its first CI attempt exposed a test constant typo, corrected in commit `47f6a9415213808b4ecf722db914f4d58f5f8be1`. CI for that correction is not yet observed.
 - Physical Galaxy A16 performance target: not measured; 30 FPS not yet established.
-- Earth rendering remains a plain blue placeholder; continents, clouds and atmospheric scattering are not yet implemented.
+- Earth uses procedural illustrative continents/clouds and a simple atmosphere-glow shell; these are not NASA PDS observations or authoritative geography.
 - The interactive gravity scenario is Earth-only and spherical point-mass; no J2, Moon or solar third-body terms are connected.
-- Atmospheric density and drag helpers are tested, but drag, lift and aerodynamic heating are not coupled to flight dynamics.
+- Atmospheric density, drag/lift helpers and Sutton–Graves heating correlation are tested, but drag, lift and heating are not coupled to flight dynamics. Aerodynamic Cd/reference-area configuration remains a blocker.
 - Hohmann and circularization helpers are ideal two-body calculations. L1/L2/L3, full gravity assists, Lambert rendezvous and docking guidance are not implemented.
 - No claim of full Milestone 4 acceptance is made until remaining scope and validation are complete.
 - No APK delivered.
 
-- Additional Milestone 4 refinement staged: explicit flyby-plane normal, Clohessy–Wiltshire rendezvous targeting, equatorial ECI initial orbit and Earth rendering spin-rate correction. CI run pending for this follow-up.
+- Additional Milestone 4 refinement pushed: explicit flyby-plane normal, Clohessy–Wiltshire rendezvous targeting, equatorial ECI initial orbit, procedural Earth textures, and visual spin about local `rotation.y` after pole alignment. CI is required for every subsequent change.
+
+
+## 2026-12-03 follow-up
+
+- Pushed Earth visual pole-axis spin correction and removed dead orbital-elements code.
+- Documented the barycentric rotating frame for triangular Lagrange coordinates and added Earth–Moon L4/L5 coordinate checks within 1 m.
+- Added explicit equatorial circular initial-state checks and distinguished Earth mean radius (6,371,008.8 m) from equatorial radius (6,378,136.6 m) in the safety calculation.
+- Added full-period fixed-step orbit-hold test. First CI run failed because the test referenced the wrong fixed-step constant; corrected in the next commit. Do not treat the test suite as green until CI for the corrected branch head completes.
+- Fuel and thermal HUD warnings remain intentionally unwired: there is no configured mission burn plan or sourced TPS limit. The HUD is not described as a complete safety system.
+- Atmospheric drag remains uncoupled pending an applicable, provenance-backed Shuttle aerodynamic coefficient model; no coefficient is to be invented.
