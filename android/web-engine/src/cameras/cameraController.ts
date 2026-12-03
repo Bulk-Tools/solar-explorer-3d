@@ -65,6 +65,7 @@ export class CameraController {
       Math.cos(this.yaw) * horizontal
     );
     if (this.mode === "free") {
+      offset.y += 0.6;
       // Free exploration is inertial/world-frame: spacecraft attitude must not rotate the camera offset.
       const worldPosition = spacecraft.getWorldPosition(new THREE.Vector3());
       this.camera.position.copy(worldPosition).add(offset);
