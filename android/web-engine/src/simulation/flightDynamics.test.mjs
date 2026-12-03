@@ -3,6 +3,7 @@ import test from "node:test";
 import {FIXED_PHYSICS_STEP_S,FixedStepFlightSimulation,SPACECRAFT_CONFIGS,createInitialFlightState,magnitude,quaternionNormalize,stepFlight} from "./flightDynamics.ts";
 import {MAIN_ENGINE_BELL_POSITIONS} from "../spacecraft/mainEngineLayout.ts";
 import {EARTH_GRAVITY_BODY} from "./gravity.ts";
+import {usStandardAtmosphere,spaceShuttleEntryAxialDragCoefficient} from "./earthAtmosphere.ts";
 import {EARTH_EQUATORIAL_RADIUS_M,EARTH_GM_M3_S2,circularOrbitVelocityMps} from "./orbitalMechanics.ts";
 const config=SPACECRAFT_CONFIGS["deep-space-shuttle"];
 const neutral={throttle:0,translation:{x:0,y:0,z:0},rotation:{x:0,y:0,z:0}};
@@ -97,4 +98,21 @@ test("Earth-gravity flight simulation holds a 400 km circular orbit for one peri
   "final radius drift exceeded 100 m: "+(magnitude(final.positionM)-radius));
  assert.ok(Math.abs(magnitude(final.velocityMps)-circularSpeed)<=1,
   "final speed error exceeded 1 m/s: "+(magnitude(final.velocityMps)-circularSpeed));
+});
+
+ 
+test("NASA Shuttle entry drag is coupled to flight acceleration within its documented regime",()=>{
+ const orbiter=SPACECRAFT_CONFIGS["space-shuttle"];
+ const radius=6_371_008.8+60_000;
+ const speed=7_600;
+ const half=25*Math.PI/180;
+ const initial={...createInitialFlightState(orbiter,{x:radius,y:0,z:0},{x:0,y:speed,z:0}),
+  orientation:{w:Math.cos(half),x:Math.sin(half),y:0,z:0}};
+ const sim=new FixedStepFlightSimulation(orbiter,initial,[EARTH_GRAVITY_BODY]);
+ sim.advance(1/120);
+ assert.ok(sim.currentState.accelerationMps2.y<0,"drag must oppose the +Y relative airflow");
+ const atmosphere=usStandardAtmosphere(59_440);
+ assert.ok(atmosphere&&atmosphere.densityKgM3>0);
+ assert.ok((spaceShuttleEntryAxialDragCoefficient(40)??0)>0);
+ assert.equal(spaceShuttleEntryAxialDragCoefficient(90),null);
 });

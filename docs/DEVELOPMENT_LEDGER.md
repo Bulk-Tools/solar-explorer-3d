@@ -49,7 +49,7 @@
 - Physical Galaxy A16 performance target: not measured; 30 FPS not yet established.
 - Earth uses procedural illustrative continents/clouds and a simple atmosphere-glow shell; these are not NASA PDS observations or authoritative geography.
 - The interactive gravity scenario is Earth-only and spherical point-mass; no J2, Moon or solar third-body terms are connected.
-- Atmospheric density, drag/lift helpers and Sutton–Graves heating correlation are tested, but drag, lift and heating are not coupled to flight dynamics. Aerodynamic Cd/reference-area configuration remains a blocker.
+- Shuttle axial drag is now coupled to the flight integrator within a bounded NASA flight-model envelope (Mach 15–30, AoA 35–45°), using NASA TM-111566 equation (3) and its 249.9 m² reference area. Lift, rarefied-flow bridging, control-surface effects and the full entry corridor remain unimplemented.
 - Hohmann and circularization helpers are ideal two-body calculations. L1/L2/L3, full gravity assists, Lambert rendezvous and docking guidance are not implemented.
 - No claim of full Milestone 4 acceptance is made until remaining scope and validation are complete.
 - No APK delivered.
@@ -64,4 +64,6 @@
 - Added explicit equatorial circular initial-state checks and distinguished Earth mean radius (6,371,008.8 m) from equatorial radius (6,378,136.6 m) in the safety calculation.
 - Added full-period fixed-step orbit-hold test. First CI run failed because the test referenced the wrong fixed-step constant; corrected in the next commit. Do not treat the test suite as green until CI for the corrected branch head completes.
 - Fuel and thermal HUD warnings remain intentionally unwired: there is no configured mission burn plan or sourced TPS limit. The HUD is not described as a complete safety system.
-- Atmospheric drag remains uncoupled pending an applicable, provenance-backed Shuttle aerodynamic coefficient model; no coefficient is to be invented.
+- Atmospheric drag is coupled only for the published NASA TM-111566 hypersonic-continuum envelope; no coefficients are extrapolated beyond Mach 15–30 and 35–45° AoA.
+
+- Added an attitude-dependent Shuttle axial-drag integration test; unsupported AoA/Mach states deliberately do not extrapolate the NASA coefficient fit.

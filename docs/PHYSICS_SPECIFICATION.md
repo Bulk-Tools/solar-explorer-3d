@@ -97,9 +97,7 @@ No altitude, temperature or radiation value is fabricated while its model is abs
   future work.
 - Lambert targeting and full n-body assists remain unimplemented.
 - The US Standard Atmosphere 1976 helper uses geopotential altitude and is
-  explicitly bounded to 0–86 km. It is not a thermosphere model. Drag helper
-  requires externally supplied Cd, area, mass and velocity relative to air;
-  those coefficients are not currently flight-integrated.
+  explicitly bounded to 0–86 km. It is not a thermosphere model. The Shuttle flight model now couples axial drag using NASA TM-111566 equation (3), with the report's 249.9 m² reference area. The coefficient fit is used only at Mach 15–30 and angle of attack 35–45°; unsupported conditions return no aerodynamic force rather than extrapolating. This model omits normal force, control-surface deflections, rarefied-flow bridging, winds and thermosphere effects.
 - Earth J2 and higher gravity harmonics are not yet enabled. Earth is currently
   a spherical point mass in the interactive scenario.
 
@@ -114,7 +112,7 @@ No altitude, temperature or radiation value is fabricated while its model is abs
   thermal-protection limit. No universal TPS limit is assumed.
 - Only the surface-intersection warning is currently wired to the Earth-orbit
   HUD. Burn and thermal warning functions await a mission burn plan and a
-  sourced spacecraft TPS limit respectively.
+  sourced spacecraft TPS limit respectively; the safety HUD is not complete.
 
 
 ## Earth reference-frame convention

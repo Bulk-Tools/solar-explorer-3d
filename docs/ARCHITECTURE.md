@@ -79,9 +79,7 @@ Cockpit and HUD values are derived from the authoritative simulation state. Alti
 - `simulation/flightSafety.ts` evaluates osculating surface-intersection risk,
   planned-burn fuel margin and configured thermal-limit exceedance. The HUD
   currently displays the geometric orbit warning only.
-- Atmospheric drag, lift and heating are not yet coupled to the spacecraft
-  integrator; aerodynamic coefficients and body attitude dependence need
-  sourced configuration before they can be enabled.
+- The Space Shuttle configuration couples axial drag into the fixed-step integrator only in the NASA TM-111566 hypersonic-continuum envelope (Mach 15–30 and 35–45° angle of attack). It uses the report's 249.9 m² reference area and equation (3) coefficient fit. Angle of attack is computed from body -Z forward transformed by the attitude quaternion; unsupported Mach/AoA/altitude states are not extrapolated. This is not a complete entry aerodynamics model.
 
 
 ### Earth surface rendering status

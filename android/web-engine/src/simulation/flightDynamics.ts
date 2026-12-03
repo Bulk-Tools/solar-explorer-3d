@@ -1,4 +1,5 @@
 import { totalGravitationalAcceleration, type GravityBody } from "./gravity.ts";
+import { aerodynamicDragAcceleration, spaceShuttleEntryAxialDragCoefficient, usStandardAtmosphere } from "./earthAtmosphere.ts";
 /**
  * Deterministic 6DOF rigid-body flight dynamics. SI units throughout.
  * Body axes: +X starboard, +Y up, -Z forward. Quaternion maps body to inertial.
@@ -21,6 +22,7 @@ export interface SpacecraftConfig {
   readonly rcsLeverArmM:number;
   readonly inertia:DiagonalInertia;
   readonly parameterStatus:string;
+  readonly aerodynamics?:Readonly<{referenceAreaM2:number;referenceBodyMeanRadiusM:number}>;
 }
 export interface FlightControls {
   readonly throttle:number;
@@ -52,6 +54,7 @@ export const SPACECRAFT_CONFIGS:Readonly<Record<SpacecraftConfig["id"],Spacecraf
   engineSpecificImpulseS:316,rcsMaxForceN:2000,rcsSpecificImpulseS:220,
   rcsMaxTorqueNm:18000,rcsLeverArmM:8,
   inertia:Object.freeze({xKgM2:3.4e6,yKgM2:4.5e6,zKgM2:1.1e6}),
+  aerodynamics:Object.freeze({referenceAreaM2:249.9,referenceBodyMeanRadiusM:6_371_008.8}),
   parameterStatus:"SIMULATOR ESTIMATES · NOT FLIGHT-CERTIFIED"
  }),
  "deep-space-shuttle":Object.freeze({
@@ -139,7 +142,29 @@ export function stepFlight(state:FlightState,input:FlightControls,c:SpacecraftCo
  const forceBody=add({x:0,y:0,z:-mainThrust},rcs);
  const thrustAcceleration=mul(rotateBodyVectorToWorld(state.orientation,forceBody),1/averageMass);
  const gravityAcceleration=totalGravitationalAcceleration(state.positionM,gravityBodies);
- const acceleration=add(thrustAcceleration,gravityAcceleration);
+ let aerodynamicAcceleration:Vec3=ZERO_VECTOR;
+ const aeroConfig=c.aerodynamics;
+ const airspeed=magnitude(state.velocityMps);
+ if(aeroConfig&&airspeed>0){
+  const radiusM=magnitude(state.positionM);
+  const geometricAltitudeM=radiusM-aeroConfig.referenceBodyMeanRadiusM;
+  const geopotentialAltitudeM=aeroConfig.referenceBodyMeanRadiusM*geometricAltitudeM/radiusM;
+  const atmosphere=usStandardAtmosphere(geopotentialAltitudeM);
+  if(atmosphere){
+   const speedOfSoundMps=Math.sqrt(1.4*287.05287*atmosphere.temperatureK);
+   const mach=airspeed/speedOfSoundMps;
+   const bodyForwardWorld=rotateBodyVectorToWorld(state.orientation,{x:0,y:0,z:-1});
+   const cosineAlpha=clamp(dot(bodyForwardWorld,mul(state.velocityMps,1/airspeed)),-1,1);
+   const alphaDeg=Math.acos(cosineAlpha)*180/Math.PI;
+   // NASA's flight-derived coefficient is for Mach 15–30, 35–45 deg AoA.
+   const dragCoefficient=mach>=15&&mach<=30?spaceShuttleEntryAxialDragCoefficient(alphaDeg):null;
+   if(dragCoefficient!==null){
+    aerodynamicAcceleration=aerodynamicDragAcceleration(state.velocityMps,atmosphere.densityKgM3,
+     dragCoefficient,aeroConfig.referenceAreaM2,averageMass);
+   }
+  }
+ }
+ const acceleration=add(add(thrustAcceleration,gravityAcceleration),aerodynamicAcceleration);
  const velocity=add(state.velocityMps,mul(acceleration,dt));
  const position=add(state.positionM,mul(velocity,dt));
 
