@@ -35,7 +35,7 @@ class HorizonsVectorParserTest {
             resultText = ceresResult,
             targetId = "1;",
             centerId = "@0",
-            sourceUri = "https://ssd.jpl.nasa.gov/api/horizons.api?fixture=ceres",
+            sourceUri = "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%271%3B%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27VECTORS%27&CENTER=%27%400%27&START_TIME=%272000-01-01%27&STOP_TIME=%272000-01-02%27&STEP_SIZE=%271%20d%27&REF_SYSTEM=%27ICRF%27&REF_PLANE=%27FRAME%27&VEC_CORR=%27NONE%27&OUT_UNITS=%27KM-S%27&VEC_TABLE=%272x%27&VEC_LABELS=%27YES%27&TIME_TYPE=%27TDB%27",
             retrievedAtUtc = "2026-12-03T12:00:00Z",
             datasetId = "ceres-j2000-test"
         )
@@ -50,6 +50,7 @@ class HorizonsVectorParserTest {
         assertEquals("ICRF", imported.passport.referenceFrame)
         assertEquals("TDB", imported.passport.timeScale)
         assertTrue(imported.passport.uncertaintyDescription.contains("1-sigma"))
+        assertEquals(64, imported.passport.sha256?.length)
         assertEquals(2, imported.states.size)
     }
 

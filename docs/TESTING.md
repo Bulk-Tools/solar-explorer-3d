@@ -67,3 +67,16 @@ Additional Milestone 4 tests cover:
 - Clohessy–Wiltshire rendezvous tests verify that the planned departure and
   arrival impulses drive relative position and velocity to the target state
   under the model's circular-reference-orbit assumptions.
+
+## Milestone 5 astronomy ingestion tests
+
+- Dataset passport validation rejects missing source URI, reversed validity,
+  missing uncertainty description and missing attribution.
+- Horizons parser tests use a real JPL Ceres VECTORS response with formal
+  uncertainty and a major-body response without formal uncertainty.
+- SPICE tests cover meta-kernel path inventory, path traversal rejection,
+  ET-to-TDB conversion and km/km-s to SI conversion.
+- PDS4 tests cover logical identifier, version, modification date, citation
+  and file metadata extraction.
+- Android instrumentation tests cover version-1 to version-2 additive
+  migration and cache-only ephemeris reads.
