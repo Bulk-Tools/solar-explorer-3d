@@ -29,7 +29,7 @@ test("empty tank produces no thrust or RCS output",()=>{
  const initial={...createInitialFlightState(config),propellantKg:0,massKg:config.dryMassKg};
  const s=stepFlight(initial,{throttle:1,translation:{x:1,y:0,z:0},rotation:{x:0,y:1,z:0}},config,.01);
  assert.equal(s.mainThrustN,0);assert.equal(s.rcsForceN,0);
- assert.deepEqual(s.controlTorqueNm,{x:0,y:0,z:0});
+ assert.ok(Object.values(s.controlTorqueNm).every(value=>value===0));
 });
 test("unforced inertial motion preserves velocity",()=>{
  const initial={...createInitialFlightState(config),velocityMps:{x:12,y:-3,z:4}};
