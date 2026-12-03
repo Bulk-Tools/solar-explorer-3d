@@ -1,5 +1,5 @@
 import type { CartesianState } from "./orbitalMechanics.ts";
-import { elementsFromState } from "./orbitalMechanics";
+import { elementsFromState } from "./orbitalMechanics.ts";
 
 export type WarningSeverity = "information" | "caution" | "warning" | "critical";
 export interface FlightWarning {
