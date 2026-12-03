@@ -34,3 +34,18 @@ default Earth-flight scene loaded, and no app switching during the measurement.
 Capture the final HUD result. Emulator CI is not a substitute for this device
 measurement. Current physical result: N/A — not measured. Do not claim 30 FPS
 until the handset run produces a result.
+
+## Android viewport and dock safety
+
+The Android host runs edge-to-edge but constrains the WebView to the native
+system-bar and display-cutout insets using a FrameLayout margin. This is needed
+because WebView CSS safe-area values may be zero on some Android builds even
+when system bars overlay the activity. The HTML layer also uses
+`viewport-fit=cover` and safe-area-aware topbar/dock offsets.
+
+The flight-control dock starts collapsed. When expanded it has a 38vh maximum
+height and an independently scrollable content region. The camera controller
+accepts pointer drags in all five views. The chase target is intentionally
+shifted upward in the rendered viewport so the spacecraft remains visible
+above the lower dock. Validate final placement on the owner's Galaxy A16; the
+emulator screenshot is not a physical-device certification.
