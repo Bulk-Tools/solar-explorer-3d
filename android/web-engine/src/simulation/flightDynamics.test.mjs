@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {FixedStepFlightSimulation,SPACECRAFT_CONFIGS,createInitialFlightState,magnitude,quaternionNormalize,stepFlight} from "./flightDynamics.ts";
-import {MAIN_ENGINE_BELL_POSITIONS} from "../spacecraft/spacecraftFactory.ts";
+import {MAIN_ENGINE_BELL_POSITIONS} from "../spacecraft/mainEngineLayout.ts";
 const config=SPACECRAFT_CONFIGS["deep-space-shuttle"];
 const neutral={throttle:0,translation:{x:0,y:0,z:0},rotation:{x:0,y:0,z:0}};
 test("main thrust accelerates along body -Z",()=>{

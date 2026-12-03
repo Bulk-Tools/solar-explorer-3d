@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { MAIN_ENGINE_BELL_POSITIONS } from "./mainEngineLayout";
 
 export type SpacecraftId = "space-shuttle" | "deep-space-shuttle";
 
@@ -200,12 +201,6 @@ function createCockpitInterior(id: SpacecraftId, instrumentScreens: Array<{ canv
 
   return interior;
 }
-
-export const MAIN_ENGINE_BELL_POSITIONS = [
-  { x: -0.28, y: -0.08, z: 1.92 },
-  { x: 0, y: 0.22, z: 1.92 },
-  { x: 0.28, y: -0.08, z: 1.92 }
-] as const;
 
 function createOrbiter(id: SpacecraftId): THREE.Group {
   const root = new THREE.Group();

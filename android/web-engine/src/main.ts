@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { CAMERA_MODES, CameraController, type CameraMode } from "./cameras/cameraController";
-import { createSpacecraft, MAIN_ENGINE_BELL_POSITIONS, updateSpacecraftDisplays, type SpacecraftId, type SpacecraftVisual } from "./spacecraft/spacecraftFactory";
+import { createSpacecraft, updateSpacecraftDisplays, type SpacecraftId, type SpacecraftVisual } from "./spacecraft/spacecraftFactory";
+import { MAIN_ENGINE_BELL_POSITIONS } from "./spacecraft/mainEngineLayout";
 import {
   FixedStepFlightSimulation,
   SPACECRAFT_CONFIGS,
