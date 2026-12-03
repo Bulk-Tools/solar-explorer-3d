@@ -2,15 +2,19 @@ import * as THREE from "three";
 
 type CameraMode = "external" | "cockpit";
 
-const app = document.querySelector<HTMLDivElement>("#app");
-const status = document.querySelector<HTMLDivElement>("#system-status");
-const cameraLabel = document.querySelector<HTMLSpanElement>("#camera-label");
-const externalButton = document.querySelector<HTMLButtonElement>("#external-camera");
-const cockpitButton = document.querySelector<HTMLButtonElement>("#cockpit-camera");
-
-if (!app || !status || !cameraLabel || !externalButton || !cockpitButton) {
-  throw new Error("Required Solar Explorer interface elements are missing.");
+function requireElement<T extends Element>(selector: string): T {
+  const element = document.querySelector<T>(selector);
+  if (element === null) {
+    throw new Error(`Required Solar Explorer element not found: ${selector}`);
+  }
+  return element;
 }
+
+const app = requireElement<HTMLDivElement>("#app");
+const status = requireElement<HTMLDivElement>("#system-status");
+const cameraLabel = requireElement<HTMLSpanElement>("#camera-label");
+const externalButton = requireElement<HTMLButtonElement>("#external-camera");
+const cockpitButton = requireElement<HTMLButtonElement>("#cockpit-camera");
 
 let renderer: THREE.WebGLRenderer;
 try {
