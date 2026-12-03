@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { accelerationFromBody, totalGravitationalAcceleration, selectRelevantGravitySources } from "./gravity.ts";
+import { accelerationFromBody, totalGravitationalAcceleration, selectRelevantGravitySources, selectHierarchicalGravityBody as selectHierarchicalGravityBodyImport } from "./gravity.ts";
 import { EARTH_GM_M3_S2, SUN_GM_M3_S2, MOON_GM_M3_S2, ASTRONOMICAL_UNIT_M } from "./orbitalMechanics.ts";
 
 test("Earth gravity follows GM/r squared at the JPL equatorial reference radius",()=>{
@@ -28,3 +28,21 @@ test("hierarchical selection retains Earth and excludes negligible lunar and sol
  assert.equal(selected[0]?.id,"earth");
  assert.ok(!selected.some(body=>body.id==="moon"||body.id==="sun"));
 });
+
+
+test("hierarchical gravity descends Sun to Earth to Moon inside nested spheres of influence",()=>{
+ const au=ASTRONOMICAL_UNIT_M;
+ const bodies=[
+  {id:"sun",name:"Sun",gravitationalParameterM3PerS2:SUN_GM_M3_S2,positionM:{x:0,y:0,z:0},parentId:null},
+  {id:"earth",name:"Earth",gravitationalParameterM3PerS2:EARTH_GM_M3_S2,positionM:{x:au,y:0,z:0},parentId:"sun",semiMajorAxisM:au},
+  {id:"moon",name:"Moon",gravitationalParameterM3PerS2:MOON_GM_M3_S2,positionM:{x:au+384_400_000,y:0,z:0},parentId:"earth",semiMajorAxisM:384_400_000}
+ ];
+ const {selectHierarchicalGravityBody}=requireGravityHierarchy();
+ assert.equal(selectHierarchicalGravityBody({x:au+6_778_136.6,y:0,z:0},bodies).id,"earth");
+ assert.equal(selectHierarchicalGravityBody({x:au+384_400_000+1_000_000,y:0,z:0},bodies).id,"moon");
+ assert.equal(selectHierarchicalGravityBody({x:5*au,y:0,z:0},bodies).id,"sun");
+});
+
+function requireGravityHierarchy(){
+ return {selectHierarchicalGravityBody:selectHierarchicalGravityBodyImport};
+}

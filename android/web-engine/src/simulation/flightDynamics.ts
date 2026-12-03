@@ -1,4 +1,4 @@
-import { totalGravitationalAcceleration, type GravityBody } from "./gravity.ts";
+import { selectHierarchicalGravityBody, totalGravitationalAcceleration, type GravityBody } from "./gravity.ts";
 import { aerodynamicDragAcceleration, aerodynamicLiftAcceleration, geopotentialAltitudeFromGeometricAltitudeM, SHUTTLE_MEAN_AERODYNAMIC_CHORD_M, spaceShuttleEntryCoefficients, suttonGravesStagnationHeatFluxWm2, usStandardAtmosphere } from "./earthAtmosphere.ts";
 /**
  * Deterministic 6DOF rigid-body flight dynamics. SI units throughout.

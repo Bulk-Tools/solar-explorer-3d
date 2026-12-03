@@ -6,6 +6,9 @@ export interface GravityBody {
   readonly name: string;
   readonly gravitationalParameterM3PerS2: number;
   readonly positionM: Vec3;
+  readonly parentId?: string | null;
+  readonly semiMajorAxisM?: number;
+  readonly sphereOfInfluenceRadiusM?: number;
 }
 export const EARTH_GRAVITY_BODY: GravityBody = Object.freeze({
   id: "earth", name: "Earth", gravitationalParameterM3PerS2: EARTH_GM_M3_S2,
@@ -41,4 +44,51 @@ export function selectRelevantGravitySources(positionM:Vec3,candidates:readonly 
   if(!dominant||dominant.magnitude===0)return[];
   return ranked.filter((entry,index)=>(index===0&&entry.magnitude>0)||entry.magnitude>=dominant.magnitude*relativeThreshold)
     .slice(0,maximumSources).map(entry=>entry.body);
+}
+
+
+/**
+ * Selects one patched-conic gravity source by descending the parent/child
+ * hierarchy through spheres of influence. All body positions must share one
+ * inertial frame and epoch. SOI is a = semiMajorAxis * (GMchild/GMparent)^(2/5).
+ */
+export function selectHierarchicalGravityBody(positionM: Vec3, bodies: readonly GravityBody[]): GravityBody {
+  const valid = bodies.filter(body =>
+    Number.isFinite(body.gravitationalParameterM3PerS2) && body.gravitationalParameterM3PerS2 > 0
+  );
+  if (valid.length === 0) throw new RangeError("Hierarchical gravity requires at least one positive-GM body.");
+  const roots = valid.filter(body => body.parentId == null);
+  if (roots.length === 0) throw new RangeError("Hierarchical gravity requires a root body.");
+  const root = roots.map(body => {
+    const a = accelerationFromBody(positionM, body);
+    return { body, magnitude: Math.hypot(a.x, a.y, a.z) };
+  }).sort((a, b) => b.magnitude - a.magnitude)[0];
+  if (!root) throw new RangeError("No root gravity source is available.");
+  let current = root.body;
+  const visited = new Set<string>([current.id]);
+  for (let depth = 0; depth < valid.length; depth += 1) {
+    const children = valid.filter(body => body.parentId === current.id && !visited.has(body.id));
+    const inside = children.flatMap(body => {
+      const soi = body.sphereOfInfluenceRadiusM ??
+        (body.semiMajorAxisM !== undefined && body.semiMajorAxisM > 0
+          ? body.semiMajorAxisM * Math.pow(
+              body.gravitationalParameterM3PerS2 / current.gravitationalParameterM3PerS2, 2 / 5
+            )
+          : null);
+      if (soi === null || !Number.isFinite(soi) || soi <= 0) return [];
+      const separation = Math.hypot(
+        positionM.x - body.positionM.x,
+        positionM.y - body.positionM.y,
+        positionM.z - body.positionM.z
+      );
+      if (separation > soi) return [];
+      const acceleration = accelerationFromBody(positionM, body);
+      return [{ body, magnitude: Math.hypot(acceleration.x, acceleration.y, acceleration.z) }];
+    }).sort((a, b) => b.magnitude - a.magnitude);
+    const selected = inside[0];
+    if (!selected) return current;
+    current = selected.body;
+    visited.add(current.id);
+  }
+  return current;
 }
