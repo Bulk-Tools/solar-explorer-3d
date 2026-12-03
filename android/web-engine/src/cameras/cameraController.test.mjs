@@ -4,8 +4,8 @@ import * as THREE from "three";
 import { CameraController } from "./cameraController.ts";
 
 class CameraInput extends EventTarget {
-  readonly clientHeight = 800;
-  setPointerCapture(_pointerId: number): void {}
+  clientHeight = 800;
+  setPointerCapture(_pointerId) {}
 }
 
 test("free camera offset stays in world frame when spacecraft rolls and pitches", () => {
@@ -55,7 +55,7 @@ test("zoom changes actual camera position in chase, free and inspection views", 
   spacecraft.scale.setScalar(0.05);
   spacecraft.updateMatrixWorld(true);
 
-  for (const mode of ["chase", "free", "inspection"] as const) {
+  for (const mode of ["chase", "free", "inspection"]) {
     controller.setMode(mode);
     controller.update(spacecraft);
     const before = camera.position.clone();
@@ -77,7 +77,7 @@ test("pinch gesture zooms the real camera distance", () => {
   controller.update(spacecraft);
   const initialDistance = controller.currentDistance;
 
-  const pointerEvent = (type: string, pointerId: number, x: number, y: number): Event => {
+  const pointerEvent = (type, pointerId, x, y) => {
     const event = new Event(type, { cancelable: true });
     Object.assign(event, { pointerId, clientX: x, clientY: y, button: 0, shiftKey: false });
     return event;
