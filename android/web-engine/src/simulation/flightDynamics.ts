@@ -1,4 +1,4 @@
-import { selectHierarchicalGravityBody, totalGravitationalAcceleration, type GravityBody } from "./gravity.ts";
+import { accelerationFromBody, selectHierarchicalGravityBody, type GravityBody } from "./gravity.ts";
 import { aerodynamicDragAcceleration, aerodynamicLiftAcceleration, geopotentialAltitudeFromGeometricAltitudeM, SHUTTLE_MEAN_AERODYNAMIC_CHORD_M, spaceShuttleEntryCoefficients, suttonGravesStagnationHeatFluxWm2, usStandardAtmosphere } from "./earthAtmosphere.ts";
 /**
  * Deterministic 6DOF rigid-body flight dynamics. SI units throughout.
@@ -160,7 +160,11 @@ export function stepFlight(state:FlightState,input:FlightControls,c:SpacecraftCo
  // Main engine thrust is along body -Z. Convert body force to inertial frame.
  const forceBody=add({x:0,y:0,z:-mainThrust},rcs);
  const thrustAcceleration=mul(rotateBodyVectorToWorld(state.orientation,forceBody),1/averageMass);
- const gravityAcceleration=totalGravitationalAcceleration(state.positionM,gravityBodies);
+ // Re-evaluate the parent/child SOI hierarchy at every fixed physics step.
+ const selectedGravityBody=gravityBodies.length>0
+  ?selectHierarchicalGravityBody(state.positionM,gravityBodies):null;
+ const gravityAcceleration=selectedGravityBody
+  ?accelerationFromBody(state.positionM,selectedGravityBody):ZERO_VECTOR;
  let aerodynamicAcceleration:Vec3=ZERO_VECTOR;
  let environment:AtmosphericFlightTelemetry|null=null;
  const aeroConfig=c.aerodynamics;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {FIXED_PHYSICS_STEP_S,FixedStepFlightSimulation,SPACECRAFT_CONFIGS,createInitialFlightState,magnitude,quaternionNormalize,stepFlight} from "./flightDynamics.ts";
 import {MAIN_ENGINE_BELL_POSITIONS} from "../spacecraft/mainEngineLayout.ts";
-import {EARTH_GRAVITY_BODY} from "./gravity.ts";
+import {EARTH_GRAVITY_BODY,accelerationFromBody} from "./gravity.ts";
 import {usStandardAtmosphere,spaceShuttleEntryAxialDragCoefficient,spaceShuttleEntryNormalForceCoefficient,spaceShuttleEntryDragCoefficient} from "./earthAtmosphere.ts";
 import {EARTH_EQUATORIAL_RADIUS_M,EARTH_GM_M3_S2,circularOrbitVelocityMps} from "./orbitalMechanics.ts";
 const config=SPACECRAFT_CONFIGS["deep-space-shuttle"];
@@ -131,4 +131,31 @@ test("NASA Shuttle entry drag is coupled to flight acceleration within its docum
  assert.equal(spaceShuttleEntryAxialDragCoefficient(90),null);
  assert.equal(spaceShuttleEntryNormalForceCoefficient(90),null);
  assert.equal(spaceShuttleEntryDragCoefficient(90),null);
+});
+
+
+test("flight integration switches its selected gravity source across nested SOI boundaries",()=>{
+ const au=149_597_870_700;
+ const earthPosition={x:au,y:0,z:0};
+ const moonPosition={x:au+384_400_000,y:0,z:0};
+ const bodies=[
+  {id:"sun",name:"Sun",gravitationalParameterM3PerS2:1.32712440041279419e20,
+   positionM:{x:0,y:0,z:0},parentId:null},
+  {id:"earth",name:"Earth",gravitationalParameterM3PerS2:3.98600435507e14,
+   positionM:earthPosition,parentId:"sun",semiMajorAxisM:au},
+  {id:"moon",name:"Moon",gravitationalParameterM3PerS2:4.902800118e12,
+   positionM:moonPosition,parentId:"earth",semiMajorAxisM:384_400_000}
+ ];
+ const stateAt=(position)=>createInitialFlightState(config,position,{x:0,y:0,z:0});
+ const earthSide={x:au+6_778_136.6,y:0,z:0};
+ const moonSide={x:moonPosition.x+1_000_000,y:0,z:0};
+ const outsideMoonSoi={x:moonPosition.x+100_000_000,y:0,z:0};
+ for(const [position,expected] of [[earthSide,bodies[1]],[moonSide,bodies[2]],[outsideMoonSoi,bodies[1]]]){
+  const state=stepFlight(stateAt(position),neutral,config,.01,bodies);
+  const expectedAcceleration=accelerationFromBody(position,expected);
+  assert.ok(Math.abs(state.accelerationMps2.x-expectedAcceleration.x)<1e-12,
+   "flight step must use selected "+expected.name+" gravity source");
+  assert.ok(Math.abs(state.accelerationMps2.y-expectedAcceleration.y)<1e-12);
+  assert.ok(Math.abs(state.accelerationMps2.z-expectedAcceleration.z)<1e-12);
+ }
 });
