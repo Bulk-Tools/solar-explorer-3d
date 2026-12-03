@@ -6,8 +6,8 @@
 - Milestone 2 — spacecraft visual systems, cockpit and camera suite: complete, reviewed and merged.
 - Milestone 3 — deterministic 6DOF dynamics and propulsion: complete; PR #3 merged.
 - Milestone 4 — gravity, orbital mechanics, Earth flight and phone usability: implementation complete; PR #4 open.
-- Milestone 5 — JPL Horizons / NAIF SPICE / NASA PDS4 ingestion and offline SQLite cache: implementation complete; latest CI green.
-- Milestone 6 — extensible celestial catalogue, hierarchical gravity and lazy-loaded body visuals: not started.
+- Milestone 5 — JPL Horizons / NAIF SPICE / NASA PDS4 ingestion and offline SQLite cache: first-run JPL ephemeris seeding and a database-backed flight HUD consumer are integrated; verification follows this commit.
+- Milestone 6 — extensible celestial catalogue, hierarchical gravity and lazy-loaded body visuals: in progress; flight-step SOI selection and lazy preview tests are present.
 - Milestone 7: not started and out of scope.
 - Current branch: feature/milestones-4-5-6.
 - Milestone 4 PR: https://github.com/Bulk-Tools/solar-explorer-3d/pull/4
@@ -31,7 +31,9 @@
 - Ceres regression fixture uses a real JPL Horizons response (API signature 1.2; solution JPL#48 / DE441) and asserts the parsed vector matches within the published 1-sigma position uncertainty.
 - NAIF meta-kernel inventory parser plus CSPICE-export state-vector CSV importer; ET conversion follows NAIF's J2000 TDB epoch definition.
 - PDS4 XML label metadata parser and product metadata persistence.
-- SQLite v2 additive migration adds state vectors, SPICE kernel inventory and PDS product tables; offline cache reads never call the network.
+- SQLite v2 adds state vectors, SPICE kernel inventory and PDS product tables; v3 expands the celestial catalogue schema. Offline cache reads never call the network.
+- First-run offline seeding persists verified JPL Horizons ICRF/TDB barycentric state vectors for Sun, Earth, Moon and Ceres at TDB JD 2451544.5. A read-only Android JavaScript bridge supplies those SI vectors to the TypeScript flight HUD.
+- Kotlin and TypeScript load one bundled coordinate/time contract. Horizons/SPICE km, km/s and ET conversions are centralized in Kotlin; TypeScript validates ICRF/TDB and consumes SI without re-conversion.
 - Explicit limitation: no native CSPICE/SPK binary reader or JNI is bundled. CSPICE-generated state exports are imported. PDS4 parser extracts core labels but is not a complete schema/Schematron or binary-array decoder.
 
 ## Milestone 5 verification

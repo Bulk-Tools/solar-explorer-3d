@@ -91,3 +91,12 @@ SQLite schema version 2 adds additive passport fields, ephemeris state rows,
 SPICE kernel inventory and PDS product metadata. Existing version-1 rows are
 preserved by migration. Cache reads are local-only; network refresh is an
 explicit caller action. Horizons retrieval must run off the UI thread.
+
+
+## Shared runtime coordinate/time contract
+
+The Android astronomy module and TypeScript flight/display layer load the same bundled `astronomy-coordinate-contract.json`. The runtime contract is ICRF (axes aligned with, but not identical to, FK5/J2000) and TDB. The starter state-vector epoch is TDB JD 2451544.5 (2000-01-01 00:00 TDB); J2000 ET zero is TDB JD 2451545.0.
+
+JPL Horizons and CSPICE state exports are converted to SI once in Kotlin by `AstronomyCoordinateConversion`. The read-only WebView bridge returns positions in metres and velocities in metres per second. TypeScript validates the frame, time scale, epoch and units and displays cached vectors without a second unit or time conversion.
+
+The first-run offline seed contains geometric, uncorrected ICRF state vectors relative to the Solar System Barycenter (NAIF/Horizons center 0) for Sun (10), Earth (399), Moon (301) and Ceres (1;), all at the same TDB epoch. Ceres retains formal per-axis 1-sigma values; where Horizons reports `n.a.`, uncertainty remains unavailable rather than being represented as zero. These are historical J2000 reference states, not current-date live positions.

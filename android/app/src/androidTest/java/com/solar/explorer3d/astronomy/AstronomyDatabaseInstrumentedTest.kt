@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.solar.explorer3d.catalogue.CelestialCatalogueRepository
 import com.solar.explorer3d.data.SolarExplorerDatabase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -13,10 +14,19 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AstronomyDatabaseInstrumentedTest {
     @Test
-    fun versionOneDatabaseMigratesAdditivelyToVersionTwo() {
+    fun versionOneDatabaseMigratesAdditivelyToVersionThree() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.deleteDatabase(SolarExplorerDatabase.DATABASE_NAME)
         val legacy = context.openOrCreateDatabase(SolarExplorerDatabase.DATABASE_NAME, Context.MODE_PRIVATE, null)
+        legacy.execSQL(
+            """
+            CREATE TABLE celestial_bodies (
+              id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, body_type TEXT NOT NULL,
+              parent_body_id TEXT, gravitational_parameter_m3_s2 REAL, mean_radius_m REAL,
+              has_solid_surface INTEGER NOT NULL DEFAULT 0, data_source TEXT, data_version TEXT
+            )
+            """.trimIndent()
+        )
         legacy.execSQL(
             """
             CREATE TABLE ephemeris_datasets (
@@ -34,7 +44,7 @@ class AstronomyDatabaseInstrumentedTest {
 
         val helper = SolarExplorerDatabase(context)
         val db = helper.writableDatabase
-        assertEquals(2, db.version)
+        assertEquals(3, db.version)
         db.rawQuery("SELECT source_uri, attribution FROM ephemeris_datasets WHERE id='legacy'", null).use {
             assertTrue(it.moveToFirst())
             assertEquals("", it.getString(0))
@@ -43,11 +53,39 @@ class AstronomyDatabaseInstrumentedTest {
         db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name='ephemeris_state_vectors'", null).use {
             assertTrue(it.moveToFirst())
         }
+        val catalogue = CelestialCatalogueRepository(helper)
+        assertTrue(catalogue.seedIfEmpty() > 0)
+        assertEquals("Earth", catalogue.getById("399")?.name)
         helper.close()
         context.deleteDatabase(SolarExplorerDatabase.DATABASE_NAME)
     }
 
  
+    @Test
+    fun firstRunSeedsVerifiedIcrfTdbHorizonsStatesForSunEarthMoonAndCeres() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase(SolarExplorerDatabase.DATABASE_NAME)
+        val helper = SolarExplorerDatabase(context)
+        val contract = AstronomyCoordinateContract.fromAssets(context.assets)
+        val repository = AstronomyDatasetRepository(helper)
+        assertEquals("ICRF", contract.referenceFrame)
+        assertEquals("TDB", contract.timeScale)
+        assertEquals(2451544.5, contract.starterEpochTdbJd, 0.0)
+        assertEquals(4, AstronomyStarterEphemerisSeed.seedIfMissing(repository, contract))
+        assertEquals(0, AstronomyStarterEphemerisSeed.seedIfMissing(repository, contract))
+        val ceres = repository.loadCachedStates("1;", "0", contract.starterEpochTdbJd, contract.starterEpochTdbJd).single()
+        assertEquals(-3.567415782840579E11, ceres.xM, 1e-3)
+        assertEquals(-6_233.327664979062, ceres.vxMps, 1e-9)
+        assertTrue((ceres.sigmaXM ?: 0.0) > 0.0)
+        for (target in listOf("10", "399", "301")) {
+            val state = repository.loadCachedStates(target, "0", contract.starterEpochTdbJd, contract.starterEpochTdbJd).single()
+            assertEquals("ICRF", state.referenceFrame)
+            assertEquals(contract.starterEpochTdbJd, state.epochTdbJd, 0.0)
+        }
+        helper.close()
+        context.deleteDatabase(SolarExplorerDatabase.DATABASE_NAME)
+    }
+
     @Test
     fun spiceManifestAndCachedStatesShareOnePassportWithoutCascadeDeletion() {
         val context = ApplicationProvider.getApplicationContext<Context>()

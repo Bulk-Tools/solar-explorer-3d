@@ -42,6 +42,7 @@
     .catalogue-row { display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center; }
     select { min-width:0;min-height:32px;border:1px solid #28506b;border-radius:7px;padding:0 7px;color:#dff6ff;background:rgba(7,22,39,.96);font-size:8px; }
     .catalogue-status { font-size:7px;line-height:1.4;color:var(--muted); }
+    .astronomy-state { margin-top:4px;font:7px/1.35 ui-monospace,monospace;color:#a8c4d6;white-space:pre-line;overflow-wrap:anywhere; }
     input[type="range"] { width:100%;accent-color:#72d8ff; }
     .error { position:absolute;inset:35% 10% auto;text-align:center;color:#ffb4b4;font-size:13px; }
     @media(min-width:700px) { .dock{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));width:min(720px,calc(100% - 28px));margin-inline:auto;}button{min-height:36px;font-size:9px;} }
@@ -66,6 +67,7 @@
         <div>ρ <span id="atmos-density-value">—</span> · P <span id="atmos-pressure-value">—</span> · T <span id="atmos-temp-value">—</span></div>
         <div>MACH <span id="mach-value">—</span> · Q̇ <span id="heat-flux-value">—</span></div>
         <div id="flight-warning" class="muted">ORBITAL SAFETY: INITIALISING</div>
+        <div id="astronomy-state" class="astronomy-state" aria-live="polite">JPL EPHEMERIS · LOADING OFFLINE CACHE</div>
         <div id="performance-value" class="muted">PERF: 30 s warm-up · 5 min sample</div>
         <div>POS <span id="position-value">0, 0, 0 m</span></div>
         <div>R/P/Y <span id="attitude-value">0° / 0° / 0°</span></div>

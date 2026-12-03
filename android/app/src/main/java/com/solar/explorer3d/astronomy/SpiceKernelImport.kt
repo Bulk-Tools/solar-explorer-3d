@@ -59,8 +59,6 @@ object SpiceKernelManifestParser {
  * Binary SPK files are not parsed by this class.
  */
 object SpiceStateVectorCsvParser {
-    private const val J2000_TDB_JD = 2_451_545.0
-    private const val SECONDS_PER_DAY = 86_400.0
     private val required = listOf("ET_SECONDS", "X_KM", "Y_KM", "Z_KM", "VX_KM_S", "VY_KM_S", "VZ_KM_S")
     private val optional = listOf("SIGMA_X_KM", "SIGMA_Y_KM", "SIGMA_Z_KM", "SIGMA_VX_KM_S", "SIGMA_VY_KM_S", "SIGMA_VZ_KM_S")
 
@@ -91,12 +89,12 @@ object SpiceStateVectorCsvParser {
             }
             val et = value("ET_SECONDS")
             EphemerisStateVector(
-                targetId, centerId, J2000_TDB_JD + et / SECONDS_PER_DAY, manifest.referenceFrame,
-                value("X_KM") * 1000.0, value("Y_KM") * 1000.0, value("Z_KM") * 1000.0,
-                value("VX_KM_S") * 1000.0, value("VY_KM_S") * 1000.0, value("VZ_KM_S") * 1000.0,
-                sigma("SIGMA_X_KM")?.times(1000.0), sigma("SIGMA_Y_KM")?.times(1000.0),
-                sigma("SIGMA_Z_KM")?.times(1000.0), sigma("SIGMA_VX_KM_S")?.times(1000.0),
-                sigma("SIGMA_VY_KM_S")?.times(1000.0), sigma("SIGMA_VZ_KM_S")?.times(1000.0)
+                targetId, centerId, AstronomyCoordinateConversion.etSecondsPastJ2000ToTdbJulianDate(et), manifest.referenceFrame,
+                AstronomyCoordinateConversion.kilometresToMetres(value("X_KM")), AstronomyCoordinateConversion.kilometresToMetres(value("Y_KM")), AstronomyCoordinateConversion.kilometresToMetres(value("Z_KM")),
+                AstronomyCoordinateConversion.kilometresPerSecondToMetresPerSecond(value("VX_KM_S")), AstronomyCoordinateConversion.kilometresPerSecondToMetresPerSecond(value("VY_KM_S")), AstronomyCoordinateConversion.kilometresPerSecondToMetresPerSecond(value("VZ_KM_S")),
+                sigma("SIGMA_X_KM")?.let(AstronomyCoordinateConversion::kilometresToMetres), sigma("SIGMA_Y_KM")?.let(AstronomyCoordinateConversion::kilometresToMetres),
+                sigma("SIGMA_Z_KM")?.let(AstronomyCoordinateConversion::kilometresToMetres), sigma("SIGMA_VX_KM_S")?.let(AstronomyCoordinateConversion::kilometresPerSecondToMetresPerSecond),
+                sigma("SIGMA_VY_KM_S")?.let(AstronomyCoordinateConversion::kilometresPerSecondToMetresPerSecond), sigma("SIGMA_VZ_KM_S")?.let(AstronomyCoordinateConversion::kilometresPerSecondToMetresPerSecond)
             )
         }
         val passport = DatasetPassport(

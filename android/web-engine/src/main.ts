@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { loadAstronomyCoordinateContract, readAstronomySnapshot, type AstronomyEphemerisSnapshot } from "./astronomy/coordinateTime.ts";
 import { CELESTIAL_VISUALS } from "./catalogue/catalogueVisuals.ts";
 import { LazyCelestialBodyLoader } from "./catalogue/lazyCelestialBodyLoader.ts";
 import { CAMERA_MODES, CameraController, type CameraMode } from "./cameras/cameraController";
@@ -17,6 +18,10 @@ import {
 import { EARTH_GRAVITY_BODY } from "./simulation/gravity.ts";
 import { evaluateAtmosphericFlightSafety, evaluateOrbitalSafety } from "./simulation/flightSafety.ts";
 import { EARTH_MEAN_RADIUS_M, EARTH_EQUATORIAL_RADIUS_M, EARTH_GM_M3_S2, circularOrbitVelocityMps, elementsFromState } from "./simulation/orbitalMechanics.ts";
+
+// Load the same bundled ICRF/TDB contract used by the Android WebView bridge.
+const astronomyCoordinateContract = await loadAstronomyCoordinateContract();
+const astronomySnapshot = readAstronomySnapshot(astronomyCoordinateContract);
 
 // Earth radius maps to the globe 8 render units; spacecraft geometry remains presentation-scaled.
 const METRES_TO_SCENE_UNITS = 8 / EARTH_EQUATORIAL_RADIUS_M;
@@ -38,6 +43,7 @@ function requireElement<T extends Element>(selector: string): T {
 
 const app = requireElement<HTMLDivElement>("#app");
 const status = requireElement<HTMLDivElement>("#system-status");
+const astronomyStateHud = requireElement<HTMLElement>("#astronomy-state");
 const cameraLabel = requireElement<HTMLSpanElement>("#camera-label");
 const spacecraftLabel = requireElement<HTMLSpanElement>("#spacecraft-label");
 const speedValue = requireElement<HTMLElement>("#speed-value");
@@ -60,6 +66,20 @@ const catalogueSelect = requireElement<HTMLSelectElement>("#catalogue-body");
 const catalogueLoadButton = requireElement<HTMLButtonElement>("#catalogue-load");
 const catalogueUnloadButton = requireElement<HTMLButtonElement>("#catalogue-unload");
 const catalogueStatus = requireElement<HTMLElement>("#catalogue-status");
+
+function renderAstronomySnapshot(snapshot: AstronomyEphemerisSnapshot | null): void {
+  if (!snapshot) {
+    astronomyStateHud.textContent = "JPL EPHEMERIS · NATIVE DATABASE BRIDGE UNAVAILABLE";
+    return;
+  }
+  const lines = snapshot.bodies.map((body) =>
+    body.name + " XYZ " + body.xM.toExponential(2) + " " +
+    body.yM.toExponential(2) + " " + body.zM.toExponential(2) + " m"
+  );
+  astronomyStateHud.textContent = "JPL HORIZONS · " + snapshot.referenceFrame + "/" +
+    snapshot.timeScale + " · TDB JD " + snapshot.epochTdbJd.toFixed(1) + "\n" + lines.join("\n");
+}
+renderAstronomySnapshot(astronomySnapshot);
 
 if (cameraButtons.length !== CAMERA_MODES.length || spacecraftButtons.length !== 2 || controlButtons.length !== 12) {
   throw new Error("Expected two spacecraft, five camera modes and twelve flight controls.");

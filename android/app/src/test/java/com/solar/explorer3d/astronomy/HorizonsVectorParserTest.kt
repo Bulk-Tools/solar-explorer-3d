@@ -93,4 +93,13 @@ class HorizonsVectorParserTest {
         assertTrue(url.contains("TIME_TYPE=%27TDB%27"))
         assertTrue(url.contains("REF_SYSTEM=%27ICRF%27"))
     }
+
+
+@Test
+fun coordinateConversionsUseTheSharedJ2000TdbEpochAndSiFactors() {
+    assertEquals(1_000.0, AstronomyCoordinateConversion.kilometresToMetres(1.0), 0.0)
+    assertEquals(1_000.0, AstronomyCoordinateConversion.kilometresPerSecondToMetresPerSecond(1.0), 0.0)
+    assertEquals(2_451_545.0, AstronomyCoordinateConversion.etSecondsPastJ2000ToTdbJulianDate(0.0), 0.0)
+    assertEquals(2_451_544.5, AstronomyCoordinateConversion.etSecondsPastJ2000ToTdbJulianDate(-43_200.0), 1e-12)
+}
 }

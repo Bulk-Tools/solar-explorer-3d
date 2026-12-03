@@ -1,0 +1,11 @@
+{
+  "referenceFrame": "ICRF",
+  "referenceFrameDescription": "ICRF axes aligned with, but not identical to, FK5/J2000",
+  "timeScale": "TDB",
+  "positionUnit": "m",
+  "velocityUnit": "m/s",
+  "j2000EpochTdbJd": 2451545,
+  "starterEpochTdbJd": 2451544.5,
+  "secondsPerDay": 86400,
+  "metresPerKilometre": 1000
+}

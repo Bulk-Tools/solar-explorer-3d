@@ -20,15 +20,20 @@ class SolarExplorerDatabase(context: Context) :
         db.execSQL(
             """
             CREATE TABLE celestial_bodies (
-                id TEXT PRIMARY KEY NOT NULL,
-                name TEXT NOT NULL,
-                body_type TEXT NOT NULL,
-                parent_body_id TEXT,
-                gravitational_parameter_m3_s2 REAL,
-                mean_radius_m REAL,
-                has_solid_surface INTEGER NOT NULL DEFAULT 0,
-                data_source TEXT,
-                data_version TEXT,
+                id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, body_type TEXT NOT NULL,
+                parent_body_id TEXT, secondary_parent_body_id TEXT, primary_body_id TEXT,
+                lagrange_index INTEGER, dynamical_class TEXT NOT NULL DEFAULT 'unknown',
+                gravitational_parameter_m3_s2 REAL, gravitational_parameter_sigma_m3_s2 REAL,
+                mass_kg REAL, mean_radius_m REAL, mean_radius_sigma_m REAL,
+                equatorial_radius_m REAL, polar_radius_m REAL, orbital_semimajor_axis_m REAL,
+                orbital_eccentricity REAL, orbital_inclination_deg REAL, orbital_period_s REAL,
+                orbital_epoch_tdb_jd REAL, rotation_period_hours REAL, activity_description TEXT,
+                has_solid_surface INTEGER NOT NULL DEFAULT 0, gravity_enabled INTEGER NOT NULL DEFAULT 0,
+                render_kind TEXT NOT NULL DEFAULT 'none', surface_data_status TEXT NOT NULL DEFAULT 'not recorded',
+                data_source TEXT, data_version TEXT, source_uri TEXT, secondary_source_uri TEXT,
+                retrieved_date_utc TEXT, source_reference_frame TEXT, source_time_scale TEXT,
+                source_units TEXT, validity_description TEXT, uncertainty_description TEXT,
+                source_version TEXT, attribution TEXT, source_sha256 TEXT,
                 FOREIGN KEY(parent_body_id) REFERENCES celestial_bodies(id)
             )
             """.trimIndent()
@@ -163,10 +168,44 @@ class SolarExplorerDatabase(context: Context) :
             db.execSQL("ALTER TABLE ephemeris_datasets ADD COLUMN dataset_kind TEXT NOT NULL DEFAULT 'EPHEMERIS'")
             createAstronomyTables(db)
         }
+        if (oldVersion < 3) {
+            listOf(
+                "ALTER TABLE celestial_bodies ADD COLUMN secondary_parent_body_id TEXT",
+                "ALTER TABLE celestial_bodies ADD COLUMN primary_body_id TEXT",
+                "ALTER TABLE celestial_bodies ADD COLUMN lagrange_index INTEGER",
+                "ALTER TABLE celestial_bodies ADD COLUMN dynamical_class TEXT NOT NULL DEFAULT 'unknown'",
+                "ALTER TABLE celestial_bodies ADD COLUMN gravitational_parameter_sigma_m3_s2 REAL",
+                "ALTER TABLE celestial_bodies ADD COLUMN mass_kg REAL",
+                "ALTER TABLE celestial_bodies ADD COLUMN mean_radius_sigma_m REAL",
+                "ALTER TABLE celestial_bodies ADD COLUMN equatorial_radius_m REAL",
+                "ALTER TABLE celestial_bodies ADD COLUMN polar_radius_m REAL",
+                "ALTER TABLE celestial_bodies ADD COLUMN orbital_semimajor_axis_m REAL",
+                "ALTER TABLE celestial_bodies ADD COLUMN orbital_eccentricity REAL",
+                "ALTER TABLE celestial_bodies ADD COLUMN orbital_inclination_deg REAL",
+                "ALTER TABLE celestial_bodies ADD COLUMN orbital_period_s REAL",
+                "ALTER TABLE celestial_bodies ADD COLUMN orbital_epoch_tdb_jd REAL",
+                "ALTER TABLE celestial_bodies ADD COLUMN rotation_period_hours REAL",
+                "ALTER TABLE celestial_bodies ADD COLUMN activity_description TEXT",
+                "ALTER TABLE celestial_bodies ADD COLUMN gravity_enabled INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE celestial_bodies ADD COLUMN render_kind TEXT NOT NULL DEFAULT 'none'",
+                "ALTER TABLE celestial_bodies ADD COLUMN surface_data_status TEXT NOT NULL DEFAULT 'not recorded'",
+                "ALTER TABLE celestial_bodies ADD COLUMN source_uri TEXT",
+                "ALTER TABLE celestial_bodies ADD COLUMN secondary_source_uri TEXT",
+                "ALTER TABLE celestial_bodies ADD COLUMN retrieved_date_utc TEXT",
+                "ALTER TABLE celestial_bodies ADD COLUMN source_reference_frame TEXT",
+                "ALTER TABLE celestial_bodies ADD COLUMN source_time_scale TEXT",
+                "ALTER TABLE celestial_bodies ADD COLUMN source_units TEXT",
+                "ALTER TABLE celestial_bodies ADD COLUMN validity_description TEXT",
+                "ALTER TABLE celestial_bodies ADD COLUMN uncertainty_description TEXT",
+                "ALTER TABLE celestial_bodies ADD COLUMN source_version TEXT",
+                "ALTER TABLE celestial_bodies ADD COLUMN attribution TEXT",
+                "ALTER TABLE celestial_bodies ADD COLUMN source_sha256 TEXT"
+            ).forEach(db::execSQL)
+        }
     }
 
     companion object {
         const val DATABASE_NAME = "solar_explorer.db"
-        const val DATABASE_VERSION = 2
+        const val DATABASE_VERSION = 3
     }
 }

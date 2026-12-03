@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build",
-    "test": "node --experimental-strip-types --experimental-transform-types --test src/simulation/*.test.mjs src/cameras/*.test.mjs src/catalogue/*.test.mjs"
+    "test": "node --experimental-strip-types --experimental-transform-types --test src/simulation/*.test.mjs src/cameras/*.test.mjs src/catalogue/*.test.mjs src/astronomy/*.test.mjs"
   },
   "dependencies": {
     "three": "0.170.0"
