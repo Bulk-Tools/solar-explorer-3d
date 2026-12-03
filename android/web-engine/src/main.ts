@@ -12,7 +12,8 @@ import {
   type FlightState,
   type Vec3
 } from "./simulation/flightDynamics";
-import { EARTH_GRAVITY_BODY } from "./simulation/gravity";
+import { EARTH_GRAVITY_BODY } from "./simulation/gravity.ts";
+import { evaluateOrbitalSafety } from "./simulation/flightSafety.ts";
 import { EARTH_EQUATORIAL_RADIUS_M, EARTH_GM_M3_S2, circularOrbitVelocityMps, elementsFromState } from "./simulation/orbitalMechanics.ts";
 
 // Earth radius maps to the globe 8 render units; spacecraft geometry remains presentation-scaled.
