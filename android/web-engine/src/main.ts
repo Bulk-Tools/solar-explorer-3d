@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { CELESTIAL_VISUALS } from "./catalogue/catalogueVisuals.ts";
+import { LazyCelestialBodyLoader } from "./catalogue/lazyCelestialBodyLoader.ts";
 import { CAMERA_MODES, CameraController, type CameraMode } from "./cameras/cameraController";
 import { createSpacecraft, updateSpacecraftDisplays, type SpacecraftId, type SpacecraftVisual } from "./spacecraft/spacecraftFactory";
 import { MAIN_ENGINE_BELL_POSITIONS } from "./spacecraft/mainEngineLayout";
@@ -54,6 +56,10 @@ const spacecraftButtons = Array.from(document.querySelectorAll<HTMLButtonElement
 const controlButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-control-axis]"));
 const controlDock = requireElement<HTMLElement>("#control-dock");
 const dockToggle = requireElement<HTMLButtonElement>("#dock-toggle");
+const catalogueSelect = requireElement<HTMLSelectElement>("#catalogue-body");
+const catalogueLoadButton = requireElement<HTMLButtonElement>("#catalogue-load");
+const catalogueUnloadButton = requireElement<HTMLButtonElement>("#catalogue-unload");
+const catalogueStatus = requireElement<HTMLElement>("#catalogue-status");
 
 if (cameraButtons.length !== CAMERA_MODES.length || spacecraftButtons.length !== 2 || controlButtons.length !== 12) {
   throw new Error("Expected two spacecraft, five camera modes and twelve flight controls.");
@@ -241,6 +247,9 @@ let controls: FlightControls = {
   rotation: { x: 0, y: 0, z: 0 }
 };
 scene.add(activeSpacecraft.root);
+const catalogueLoader = new LazyCelestialBodyLoader(scene, undefined, 2);
+let activeCatalogueVisualId: string | null = null;
+let activeCatalogueVisualGroup: THREE.Group | null = null;
 const cameraController = new CameraController(camera, renderer.domElement);
 
 function setCameraMode(mode: CameraMode): void {
@@ -263,6 +272,31 @@ dockToggle.addEventListener("click", () => {
   const collapsed = controlDock.classList.toggle("collapsed");
   dockToggle.setAttribute("aria-expanded", String(!collapsed));
   dockToggle.textContent = collapsed ? "SHOW CONTROLS +" : "HIDE CONTROLS −";
+});
+
+catalogueLoadButton.addEventListener("click", async () => {
+  const descriptor = CELESTIAL_VISUALS.find((body) => body.id === catalogueSelect.value);
+  if (!descriptor) {
+    catalogueStatus.textContent = "Select a catalogue body first.";
+    return;
+  }
+  if (activeCatalogueVisualId) catalogueLoader.unload(activeCatalogueVisualId);
+  try {
+    activeCatalogueVisualGroup = await catalogueLoader.load(descriptor, new THREE.Vector3());
+    activeCatalogueVisualId = descriptor.id;
+    catalogueStatus.textContent = descriptor.name + " · VISUAL PREVIEW ONLY · NOT TO SCALE · NOT AN EPHEMERIS POSITION";
+  } catch (error) {
+    activeCatalogueVisualGroup = null;
+    activeCatalogueVisualId = null;
+    catalogueStatus.textContent = "Preview load failed: " + (error instanceof Error ? error.message : String(error));
+  }
+});
+
+catalogueUnloadButton.addEventListener("click", () => {
+  if (activeCatalogueVisualId) catalogueLoader.unload(activeCatalogueVisualId);
+  activeCatalogueVisualId = null;
+  activeCatalogueVisualGroup = null;
+  catalogueStatus.textContent = "No catalogue preview loaded.";
 });
 
 function setControls(next: FlightControls): void {
@@ -557,6 +591,10 @@ function animate(): void {
     simulation.previousState, simulation.currentState, simulation.interpolationAlpha
   );
   applyFlightState(displayState);
+  if (activeCatalogueVisualGroup) {
+    const previewOffset = new THREE.Vector3(0, 7, -20).applyQuaternion(activeSpacecraft.root.quaternion);
+    activeCatalogueVisualGroup.position.copy(activeSpacecraft.root.position).add(previewOffset);
+  }
   // rotation.y is the local spin axis after the globe's rotation.x = PI/2 pole alignment.
   // This is presentation-only; the ECI physics frame is never rotated.
   earth.rotation.y += frameDeltaS * EARTH_ROTATION_RATE_RAD_S;

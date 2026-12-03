@@ -39,6 +39,9 @@
     .axis-buttons { display:grid;grid-template-columns:repeat(3,1fr);gap:4px; }
     .axis-buttons button { min-width:0;min-height:31px; }
     .throttle-row { display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font:8px ui-monospace,monospace;color:#c8deec; }
+    .catalogue-row { display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center; }
+    select { min-width:0;min-height:32px;border:1px solid #28506b;border-radius:7px;padding:0 7px;color:#dff6ff;background:rgba(7,22,39,.96);font-size:8px; }
+    .catalogue-status { font-size:7px;line-height:1.4;color:var(--muted); }
     input[type="range"] { width:100%;accent-color:#72d8ff; }
     .error { position:absolute;inset:35% 10% auto;text-align:center;color:#ffb4b4;font-size:13px; }
     @media(min-width:700px) { .dock{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));width:min(720px,calc(100% - 28px));margin-inline:auto;}button{min-height:36px;font-size:9px;} }
@@ -99,6 +102,18 @@
       <div class="button-row" role="group" aria-label="Select camera mode">
         <button type="button" data-camera-mode="cockpit" aria-pressed="false">COCKPIT</button><button type="button" data-camera-mode="chase" class="active" aria-pressed="true">CHASE</button><button type="button" data-camera-mode="inspection" aria-pressed="false">INSPECT</button><button type="button" data-camera-mode="free" aria-pressed="false">FREE</button><button type="button" data-camera-mode="surface" aria-pressed="false">SURFACE</button>
       </div>
+      <div class="dock-label">CELESTIAL CATALOGUE · LAZY VISUAL PREVIEW</div>
+      <div class="catalogue-row">
+        <select id="catalogue-body" aria-label="Select celestial body preview">
+          <option value="399">Earth</option><option value="301">Moon</option><option value="499">Mars</option>
+          <option value="599">Jupiter</option><option value="699">Saturn</option><option value="799">Uranus</option>
+          <option value="899">Neptune</option><option value="999">Pluto</option><option value="20000001">Ceres</option>
+          <option value="1000012">67P / Churyumov–Gerasimenko</option>
+        </select>
+        <button id="catalogue-load" type="button">LOAD</button>
+        <button id="catalogue-unload" type="button">UNLOAD</button>
+      </div>
+      <div id="catalogue-status" class="catalogue-status" aria-live="polite">No catalogue preview loaded. Visuals are not to scale and do not represent live ephemeris positions.</div>
       <div class="dock-label">KEYBOARD · W/S FORWARD/BACK · A/D LEFT/RIGHT · R/F UP/DOWN · ARROWS PITCH/YAW · Q/E ROLL</div>
       </div>
     </div>
