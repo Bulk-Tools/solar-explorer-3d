@@ -4,7 +4,7 @@ export default defineConfig({
   base: "./",
   publicDir: "public",
   build: {
-    outDir: "../app/src/main/assets/web",
+    outDir: "dist",
     emptyOutDir: true,
     sourcemap: false,
     target: "es2022"

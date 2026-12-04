@@ -1,12 +1,4 @@
-# Android / Gradle
-.gradle/
-**/build/
-**/.gradle/
-local.properties
-**/local.properties
-*.iml
-
-# Signing material and secrets — NEVER commit these
+# Secrets — NEVER commit these
 *.keystore
 *.jks
 *.p12

@@ -1,54 +1,58 @@
-# Solar Explorer 3D
+# Solar Explorer 3D — Website
 
-Solar Explorer 3D is an interactive, physics-driven 3D spaceflight and Solar
-System exploration simulator for Android.
+Solar Explorer 3D is an interactive, physics-driven 3D spaceflight and
+Solar System exploration simulator. It runs in a web browser — no
+install, no account. Fly the Space Shuttle and a deep-space shuttle
+through the real Solar System, with real physics and real astronomical
+data (JPL Horizons).
+
+**Live site:** coming soon on Vercel (this branch is the website
+foundation; the live address will be recorded here once the first
+deployment is up).
 
 ## Project specification
 
-- [Master Engineering Specification](docs/MASTER_SPEC.md) — authoritative
-  product, physics, astronomy, rendering, performance and validation requirements.
+- [Website Specification](https://github.com/Bulk-Tools/solar-explorer-3d/blob/main/docs/MASTER_SPEC.md)
+  — the full product, physics, astronomy, rendering, performance and
+  validation requirements live in `docs/MASTER_SPEC.md` in this repo.
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Testing strategy](docs/TESTING.md)
 - [Development ledger](docs/DEVELOPMENT_LEDGER.md)
 
-## Android project
+## Website project
 
-The Android Gradle project is in `android/`. The native host is Kotlin. The
-offline web engine is strict TypeScript with Three.js, bundled into Android
-assets by Vite. SQLite stores structured local metadata.
+The website is a static site: strict TypeScript + Three.js (WebGL 2),
+built with Vite. The simulation (6DOF flight, Newtonian gravity,
+orbital mechanics, JPL ephemeris) and the rendering live in `src/`.
+There is no server code and no APK. The site is deployed on Vercel.
 
 ### Requirements
 
-- JDK 17
-- Android SDK with API 35
 - Node.js 22 or later
-- Android platform tools for emulator/device testing
 
-### Build
+### Run locally
 
-    cd android
-    chmod +x ./gradlew
-    ./gradlew testDebugUnitTest assembleDebug
+    npm ci
+    npm test
+    npm run build
 
-The Gradle build installs pinned web-engine dependencies, type-checks
-TypeScript and bundles the local Three.js application before Android packaging.
+`npm run build` writes the static site to `dist/`. Serve it with any
+static file server.
 
-### Emulator tests
+### Deployment
 
-    ./gradlew connectedDebugAndroidTest
+Every push runs CI (tests + build). Merges to `main` deploy to the live
+site on Vercel automatically. Every pull request gets a preview link.
 
-## Security and signing
+## Security
 
-The application ID is permanently `com.solar.explorer3d`. The release signing
-identity is managed through GitHub Actions Secrets. Never commit a keystore,
-password, token, local.properties file or secret value.
+Never commit a password, token, `.env` file or secret value.
 
 ## Development status
 
-Milestones 1–3 are merged. Milestone 4 is under implementation on
-`feature/milestones-4-5-6`: Earth-centred Newtonian gravity, Keplerian orbit
-calculations and a bounded US Standard Atmosphere model are being added.
-The Earth rendering and spacecraft visual scale remain approximations; target-
-phone performance and complete Earth re-entry validation are still pending.
-No user release APK is available.
+Website foundation branch (`feature/website-foundation`): the Android
+code is removed; the TypeScript web engine (Milestones 1–6: flight,
+gravity, JPL data, catalogue, free navigation, pinch zoom, visible
+turns) is now the website at the repo root. Milestone 7 (deep-space
+navigation, transfers, mission planning) is next.
